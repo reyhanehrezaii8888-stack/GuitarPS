@@ -393,3 +393,40 @@ def analyze_problem(payload: AnalyzeIn, phone: str = Depends(get_current_user)):
         "analysis": answer,
         "remaining_analyses": max(0, MAX_FREE_ANALYSES - used),
     }
+
+# ---------------------------------------------------------------
+# سرو کردن فرانت استاتیک (HTML + CSS + JS)
+# ---------------------------------------------------------------
+from fastapi.staticfiles import StaticFiles
+
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_ASSETS_DIR = os.path.join(_BASE_DIR, "assets")
+
+if os.path.isdir(_ASSETS_DIR):
+    app.mount("/assets", StaticFiles(directory=_ASSETS_DIR), name="assets")
+    logger.info("Static assets mounted from %s", _ASSETS_DIR)
+else:
+    logger.warning("assets directory NOT found at %s", _ASSETS_DIR)
+
+_STATIC_PAGES = ["about", "contact", "faq", "pricing", "privacy", "terms"]
+
+
+def _page_response(name: str, status_code: int = 200):
+    path = os.path.join(_BASE_DIR, f"{name}.html")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="صفحه یافت نشد")
+    return FileResponse(path, status_code=status_code)
+
+
+for _name in _STATIC_PAGES:
+    app.add_api_route(
+        f"/{_name}.html",
+        (lambda n: (lambda: _page_response(n)))(_name),
+        methods=["GET"],
+        include_in_schema=False,
+    )
+
+
+@app.get("/404.html", include_in_schema=False)
+def serve_404_page():
+    return _page_response("404", status_code=404)
