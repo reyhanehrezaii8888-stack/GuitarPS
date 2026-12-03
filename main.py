@@ -408,7 +408,8 @@ if os.path.isdir(_ASSETS_DIR):
 else:
     logger.warning("assets directory NOT found at %s", _ASSETS_DIR)
 
-_STATIC_PAGES = ["about", "contact", "faq", "pricing", "privacy", "terms"]
+_STATIC_PAGES = ["about", "contact", "faq", "pricing", "privacy", "terms", "analysis"]
+
 
 
 def _page_response(name: str, status_code: int = 200):
