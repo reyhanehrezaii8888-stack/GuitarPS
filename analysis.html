@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>تحلیل چالش نوازندگی | GuitarPS</title>
+  <meta name="description" content="چالش نوازندگی گیتارت را بنویس و سطح نوازندگی و نوع گیتارت را مشخص کن.">
+  <link rel="stylesheet" href="./assets/style.css?v=2">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="wrap nav">
+      <a class="brand" href="./" aria-label="GuitarPS، صفحهٔ اصلی">
+        <span class="brand-mark" aria-hidden="true">&#9835;</span>GuitarPS
+      </a>
+      <div class="nav-actions">
+        <button class="login" type="button" onclick="openAuth()">
+          ورود / ثبت‌نام
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="form-section" id="analysis">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">سه تحلیل اول رایگان</span>
+          <h1>همین حالا چالش نوازندگی‌ات را تحلیل کن</h1>
+          <p>هرچه دقیق‌تر بنویسی، پاسخ کاربردی‌تری می‌گیری.</p>
+        </div>
+
+        <div class="analysis-box">
+          <label for="challenge">چالش یا سوالت درباره نوازندگی</label>
+          <textarea id="challenge" placeholder="مثلاً: وقتی آکورد F می‌گیرم، سیم اول صدای گز می‌دهد و مچ دستم بعد از چند دقیقه درد می‌گیرد..."></textarea>
+
+          <div class="chips">
+            <button class="chip" type="button">گز زدن آکورد F</button>
+            <button class="chip" type="button">درد مچ در باره گرفتن</button>
+            <button class="chip" type="button">نامیزان بودن ریتم ۶/۸</button>
+            <button class="chip" type="button">کندی تعویض C به G</button>
+          </div>
+
+          <div class="fields">
+            <div>
+              <label for="level">سطح نوازندگی</label>
+              <select class="field" id="level">
+                <option>مبتدی</option>
+                <option>متوسط</option>
+                <option>پیشرفته</option>
+              </select>
+            </div>
+            <div>
+              <label for="guitar">نوع گیتار</label>
+              <select class="field" id="guitar">
+                <option>کلاسیک</option>
+                <option>پاپ</option>
+                <option>آکوستیک</option>
+                <option>الکتریک</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="submit-row">
+            <button class="primary" id="analyze" type="button">
+              تحلیل رایگان چالش <span>←</span>
+            </button>
+            <span class="quota">سهمیه باقی‌مانده: <b>۳ تحلیل رایگان</b></span>
+          </div>
+          <div class="form-result" id="form-result" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <div class="modal-back" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal">
+      <button class="close" type="button" aria-label="بستن" onclick="closeAuth()">&#215;</button>
+      <h3 id="auth-title">ورود به GuitarPS</h3>
+      <p id="auth-desc">شماره موبایلت را وارد کن تا کد تایید برایت پیامک شود.</p>
+
+      <div class="auth-step active" id="step-phone">
+        <label for="phone">شماره موبایل</label>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxxx">
+        <div class="auth-msg" id="phone-msg"></div>
+        <button class="primary" id="request-otp" type="button">دریافت کد تایید</button>
+      </div>
+
+      <div class="auth-step" id="step-otp">
+        <label for="otp">کد پیامک‌شده</label>
+        <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="-----">
+        <div class="auth-msg" id="otp-msg"></div>
+        <button class="primary" id="verify-otp" type="button">تایید و ادامه</button>
+        <button class="back-link" id="back-phone" type="button">&#8592; تغییر شماره موبایل</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./assets/app.js"></script>
+  <script>
+    fetch('./assets/footer.html')
+      .then(response => {
+        if (!response.ok) throw new Error('فوتر بارگذاری نشد');
+        return response.text();
+      })
+      .then(html => {
+        document.getElementById('site-footer').innerHTML = html;
+      })
+      .catch(error => console.error(error));
+  </script>
+
+</body>
+</html>
