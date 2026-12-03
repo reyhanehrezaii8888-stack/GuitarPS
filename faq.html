@@ -13,21 +13,7 @@
 <link rel="stylesheet" href="assets/style.css?v=2">
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap nav">
-    <a class="brand" href="./"><span class="brand-mark">&#9835;</span>GuitarPS</a>
-    <button class="menu" aria-label="منو" onclick="document.querySelector('.links').classList.toggle('open')">&#9776;</button>
-    <nav class="links">
-      <a href="./">خانه</a>
-      <a href="about.html">درباره ما</a>
-      <a href="pricing.html">تعرفه‌ها</a>
-      <a href="faq.html">سوالات متداول</a>
-      <a href="contact.html">تماس با ما</a>
-    </nav>
-    <div class="nav-actions"><button class="login" onclick="openAuth()">ورود / ثبت‌نام</button></div>
-  </div>
-</header>
-
+<div id="site-header"></div>
 <main>
 <section class="page-hero">
   <div class="wrap">
@@ -125,15 +111,26 @@
 <div id="site-footer"></div>
 
 <script>
-  fetch('./assets/footer.html')
-    .then(response => {
-      if (!response.ok) throw new Error('فوتر بارگذاری نشد');
-      return response.text();
-    })
-    .then(html => {
-      document.getElementById('site-footer').innerHTML = html;
-    })
-    .catch(error => console.error(error));
+  fetch('./assets/header.html')
+  .then(response => {
+    if (!response.ok) throw new Error('هدر بارگذاری نشد');
+    return response.text();
+  })
+  .then(html => {
+    document.getElementById('site-header').outerHTML = html;
+  })
+  .catch(error => console.error(error));
+
+fetch('./assets/footer.html')
+  .then(response => {
+    if (!response.ok) throw new Error('فوتر بارگذاری نشد');
+    return response.text();
+  })
+  .then(html => {
+    document.getElementById('site-footer').innerHTML = html;
+  })
+  .catch(error => console.error(error));
+
 </script>
 
 
