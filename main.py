@@ -430,3 +430,22 @@ for _name in _STATIC_PAGES:
 @app.get("/404.html", include_in_schema=False)
 def serve_404_page():
     return _page_response("404", status_code=404)
+from fastapi import Request
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+@app.exception_handler(StarletteHTTPException)
+async def show_custom_404(request: Request, exc: StarletteHTTPException):
+    first_segment = request.url.path.lstrip("/").split("/", 1)[0]
+    error_page = os.path.join(_BASE_DIR, "404.html")
+
+    if (
+        exc.status_code == 404
+        and request.method in {"GET", "HEAD"}
+        and first_segment not in {"api", "assets"}
+        and os.path.isfile(error_page)
+    ):
+        return FileResponse(error_page, status_code=404)
+
+    return await http_exception_handler(request, exc)
