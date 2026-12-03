@@ -49,15 +49,26 @@
 <div id="site-footer"></div>
 
 <script>
-  fetch('./assets/footer.html')
-    .then(response => {
-      if (!response.ok) throw new Error('فوتر بارگذاری نشد');
-      return response.text();
-    })
-    .then(html => {
-      document.getElementById('site-footer').innerHTML = html;
-    })
-    .catch(error => console.error(error));
+  fetch('./assets/header.html')
+  .then(response => {
+    if (!response.ok) throw new Error('هدر بارگذاری نشد');
+    return response.text();
+  })
+  .then(html => {
+    document.getElementById('site-header').outerHTML = html;
+  })
+  .catch(error => console.error(error));
+
+fetch('./assets/footer.html')
+  .then(response => {
+    if (!response.ok) throw new Error('فوتر بارگذاری نشد');
+    return response.text();
+  })
+  .then(html => {
+    document.getElementById('site-footer').innerHTML = html;
+  })
+  .catch(error => console.error(error));
+
 </script>
 
 
