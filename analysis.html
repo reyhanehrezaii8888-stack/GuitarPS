@@ -10,18 +10,7 @@
 </head>
 <body>
 
-  <header class="topbar">
-    <div class="wrap nav">
-      <a class="brand" href="./" aria-label="GuitarPS، صفحهٔ اصلی">
-        <span class="brand-mark" aria-hidden="true">&#9835;</span>GuitarPS
-      </a>
-      <div class="nav-actions">
-        <button class="login" type="button" onclick="openAuth()">
-          ورود / ثبت‌نام
-        </button>
-      </div>
-    </div>
-  </header>
+  <div id="site-header"></div>
 
   <main>
     <section class="form-section" id="analysis">
@@ -104,6 +93,16 @@
 
   <script src="./assets/app.js"></script>
   <script>
+    fetch('./assets/header.html')
+      .then(response => {
+        if (!response.ok) throw new Error('هدر بارگذاری نشد');
+        return response.text();
+      })
+      .then(html => {
+        document.getElementById('site-header').outerHTML = html;
+      })
+      .catch(error => console.error(error));
+
     fetch('./assets/footer.html')
       .then(response => {
         if (!response.ok) throw new Error('فوتر بارگذاری نشد');
