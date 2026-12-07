@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 from openai import OpenAI
 import jwt
 from dotenv import load_dotenv
+from contact_api import router as contact_router
+
 
 load_dotenv()
 
@@ -21,6 +23,7 @@ logger = logging.getLogger("guitarps")
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="GuitarPS Backend")
+app.include_router(contact_router)
 
 app.add_middleware(
     CORSMiddleware,
