@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="only light">
+<title>تماس با ما | GuitarPS</title>
+<meta name="description" content="راه‌های ارتباط با پشتیبانی GuitarPS؛ ایمیل، فرم پیام و شبکه‌های اجتماعی.">
+<link rel="canonical" href="https://app.guitarreyhane.ir/contact.html">
+<meta property="og:title" content="تماس با ما | GuitarPS">
+<meta property="og:description" content="راه‌های ارتباط با پشتیبانی GuitarPS؛ ایمیل، فرم پیام و شبکه‌های اجتماعی.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  :root { color-scheme: only light; }
+  .contact-form input, .contact-form textarea { min-height: 44px; font-size: 16px; }
+  .contact-form button, .info-row a { min-height: 44px; }
+  .info-row a { display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+  .contact-form button:disabled { opacity: .65; cursor: default; }
+  .contact-form :focus-visible, .info-row a:focus-visible { outline: 2px solid var(--p); outline-offset: 3px; }
+  @media (max-width: 640px) { .contact-form, .info-card { padding: 18px; } }
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+<main>
+<section class="page-hero">
+  <div class="wrap">
+    <span class="kicker">ارتباط با ما</span>
+    <h1>تماس با GuitarPS</h1>
+    <p>سؤال، پیشنهاد یا مشکل فنی داری؟ پیامت را بفرست؛ در اولین فرصت کاری پاسخ می‌دهیم.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap split">
+    <form class="contact-form" id="support-message-form" action="/api/contact" method="post">
+      <h2 style="margin:0 0 18px;font-size:17px">فرم پیام</h2>
+      <label for="c-name">نام و نام خانوادگی</label>
+      <input id="c-name" type="text" autocomplete="name" maxlength="100" placeholder="مثلاً ریحانه رضایی" required>
+      <label for="c-email">ایمیل (برای دریافت پاسخ)</label>
+      <input id="c-email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" dir="ltr" style="text-align:left">
+      <label for="c-subject">موضوع (اختیاری)</label>
+      <input id="c-subject" type="text" maxlength="150" placeholder="مثلاً مشکل در پرداخت">
+      <label for="c-body">متن پیام</label>
+      <textarea id="c-body" maxlength="3000" placeholder="جزئیات را بنویس تا سریع‌تر کمک کنیم…" required></textarea>
+      <button class="primary" type="submit" disabled>ارسال پیام</button>
+      <div class="contact-note" id="contact-note" role="status" aria-atomic="true"></div>
+      <noscript><p>برای استفاده از فرم، جاوااسکریپت را فعال کن یا به ایمیل پشتیبانی پیام بده.</p></noscript>
+    </form>
+    <aside>
+      <div class="info-card">
+        <h3>راه‌های ارتباطی</h3>
+        <div class="info-row"><div class="ico" aria-hidden="true">&#9993;</div><div><b>ایمیل پشتیبانی</b><a href="mailto:info@guitarreyhane.ir"><bdi>info@guitarreyhane.ir</bdi></a></div></div>
+        <div class="info-row"><div class="ico" aria-hidden="true">&#9673;</div><div><b>اینستاگرام</b><a href="https://www.instagram.com/reyhanerezaiie/" target="_blank" rel="noopener noreferrer"><bdi>@reyhanerezaiie</bdi></a></div></div>
+      </div>
+      <div class="info-card" style="margin-top:18px">
+        <h3>شبکه‌های اجتماعی دیگر</h3>
+        <div class="info-row"><div class="ico" aria-hidden="true">↗</div><a href="https://t.me/reyhanerezaiie" target="_blank" rel="noopener noreferrer">تلگرام</a></div>
+        <div class="info-row"><div class="ico" aria-hidden="true">↗</div><a href="https://ble.ir/join/4Wo56WPzbA" target="_blank" rel="noopener noreferrer">بله</a></div>
+        <div class="info-row"><div class="ico" aria-hidden="true">↗</div><a href="https://rubika.ir/page/reyhanehrezaiie" target="_blank" rel="noopener noreferrer">روبیکا</a></div>
+      </div>
+      <div class="info-card" style="margin-top:18px">
+        <h3>پیش از ارسال پیام</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin:0;line-height:2">
+          برای مشکلات مربوط به ورود یا سهمیه، شمارهٔ موبایلی که با آن ثبت‌نام کرده‌ای را هم بنویس تا سریع‌تر پیگیری شود.
+          کد ورود، رمز عبور یا اطلاعات کارت بانکی را در پیام قرار نده.
+        </p>
+      </div>
+    </aside>
+  </div>
+</section>
+</main>
+<div id="site-footer"></div>
+<div class="modal-back" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+  <div class="modal">
+    <button class="close" aria-label="بستن" onclick="closeAuth()">&#215;</button>
+    <h3 id="auth-title">ورود به GuitarPS</h3>
+    <p id="auth-desc">شماره موبایلت را وارد کن تا کد تایید برایت پیامک شود.</p>
+    <div class="auth-step active" id="step-phone">
+      <label for="phone">شماره موبایل</label>
+      <input id="phone" type="tel" inputmode="tel" placeholder="09xxxxxxxxx">
+      <div class="auth-msg" id="phone-msg"></div>
+      <button class="primary" id="request-otp">دریافت کد تایید</button>
+    </div>
+    <div class="auth-step" id="step-otp">
+      <label for="otp">کد پیامک‌شده</label>
+      <input id="otp" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
+      <div class="auth-msg" id="otp-msg"></div>
+      <button class="primary" id="verify-otp">تایید و ادامه</button>
+      <button class="back-link" id="back-phone">&#8592; تغییر شماره موبایل</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="assets/app.js"></script>
+<script>
+  for (const [id, file] of [['site-header', 'header'], ['site-footer', 'footer']]) {
+    const slot = document.getElementById(id);
+    fetch(`./assets/${file}.html`)
+      .then(response => {
+        if (!response.ok) throw new Error(`بارگذاری ${file} ناموفق بود`);
+        return response.text();
+      })
+      .then(html => {
+        if (file === 'header') {
+          slot.outerHTML = html;
+          document.querySelector('.links a[href="contact.html"]')?.setAttribute('aria-current', 'page');
+        } else {
+          slot.innerHTML = html;
+          const email = slot.querySelector('a[href="mailto:hello@guitarreyhane.ir"]');
+          if (email) {
+            email.href = 'mailto:info@guitarreyhane.ir';
+            email.textContent = 'info@guitarreyhane.ir';
+          }
+          const instagram = slot.querySelector('a[href="https://instagram.com/"]');
+          if (instagram) instagram.href = 'https://www.instagram.com/reyhanerezaiie/';
+        }
+      })
+      .catch(error => console.error(error));
+  }
+
+  (() => {
+    const form = document.getElementById('support-message-form');
+    const button = form.querySelector('button[type="submit"]');
+    const note = document.getElementById('contact-note');
+    const field = id => document.getElementById(id);
+    const value = id => field(id).value.trim();
+    const errors = {
+      413: 'متن پیام بیش از حد طولانی است.',
+      422: 'نام، ایمیل و متن پیام را بررسی کن.',
+      429: 'تعداد درخواست‌ها زیاد است. کمی بعد دوباره امتحان کن.'
+    };
+    const fallback = 'ارسال تأیید نشد. بعداً دوباره تلاش کن یا مستقیم به ایمیل پشتیبانی پیام بده.';
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (button.disabled) return;
+      const payload = {
+        name: value('c-name'), email: value('c-email') || null,
+        subject: value('c-subject'), message: value('c-body')
+      };
+      if (!payload.name || !payload.message) {
+        note.textContent = 'نام و متن پیام را کامل کن.';
+        field(payload.name ? 'c-body' : 'c-name').focus();
+        return;
+      }
+
+      button.disabled = true;
+      note.textContent = 'در حال ارسال…';
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (response.ok && (await response.json()).ok === true) {
+          form.reset();
+          note.textContent = 'پیام برای پشتیبانی ارسال شد.';
+        } else {
+          note.textContent = errors[response.status] || fallback;
+        }
+      } catch {
+        note.textContent = fallback;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    button.disabled = false;
+  })();
+</script>
+</body>
+</html>
