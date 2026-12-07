@@ -6,6 +6,7 @@
 
 const API_BASE = 'https://app.guitarreyhane.ir';
 const TOKEN_KEY = 'guitarps_access_token';
+const ANALYSIS_DRAFT_KEY = 'guitarps_analysis_draft';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -84,35 +85,127 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ---------- فرم تحلیل چالش ---------- */
 function initAnalyze() {
   const btn = $('#analyze');
-  if (!btn) return;
+  const challenge = $('#challenge');
+  const level = $('#level');
+  const guitar = $('#guitar');
+  if (!btn || !challenge || !level || !guitar) return;
 
-  btn.addEventListener('click', () => {
-    const ta = $('#challenge');
-    const result = $('#form-result');
-    const text = ta.value.trim();
+  const path = window.location.pathname;
 
-    if (!text) {
-      ta.focus();
-      ta.style.borderColor = '#d44867';
+  if (path === '/' || path === '/index.html') {
+    btn.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem(ANALYSIS_DRAFT_KEY, JSON.stringify({
+          challenge: challenge.value,
+          level: level.value,
+          guitar: guitar.value,
+        }));
+      } catch {
+        // اگر ذخیرهٔ موقت ممکن نبود، باز هم به صفحهٔ تحلیل برو.
+      }
+      window.location.assign('/analysis.html');
+    });
+    return;
+  }
+
+  if (path !== '/analysis.html') return;
+
+  try {
+    const raw = sessionStorage.getItem(ANALYSIS_DRAFT_KEY);
+    sessionStorage.removeItem(ANALYSIS_DRAFT_KEY);
+
+    if (raw) {
+      const draft = JSON.parse(raw);
+      if (typeof draft?.challenge === 'string') {
+        challenge.value = draft.challenge;
+      }
+
+      for (const [field, value] of [[level, draft?.level], [guitar, draft?.guitar]]) {
+        if (Array.from(field.options).some(option => option.value === value)) {
+          field.value = value;
+        }
+      }
+    }
+  } catch {
+    // اگر پیش‌نویس قابل خواندن نبود، فرم همچنان قابل استفاده است.
+  }
+
+  const result = $('#form-result');
+  const showResult = (message) => {
+    if (!result) return;
+    result.style.display = 'block';
+    result.style.whiteSpace = 'pre-wrap';
+    result.textContent = message;
+  };
+
+  btn.addEventListener('click', async () => {
+    const text = challenge.value.trim();
+    const details = `سطح نوازندگی: ${level.value}\nنوع گیتار: ${guitar.value}\n\n`;
+    const maxLength = 2000 - Array.from(details).length;
+
+    if (Array.from(text).length < 5 || Array.from(text).length > maxLength) {
+      showResult(`متن چالش باید بین ۵ و ${maxLength.toLocaleString('fa-IR')} نویسه باشد.`);
+      challenge.focus();
       return;
     }
-    ta.style.borderColor = '';
+
+    let token;
+    try {
+      token = localStorage.getItem(TOKEN_KEY);
+    } catch {
+      showResult('مرورگر اجازهٔ دسترسی به اطلاعات ورود را نمی‌دهد. تنظیمات مرورگر را بررسی کن.');
+      return;
+    }
+
+    if (!token) {
+      showResult('برای تحلیل، ابتدا وارد حساب شو و سپس دوباره دکمهٔ تحلیل را بزن.');
+      openAuth();
+      return;
+    }
 
     btn.disabled = true;
-    btn.textContent = 'در حال آماده‌سازی…';
+    showResult('در حال تحلیل چالش…');
 
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.innerHTML = 'تحلیل رایگان چالش <span>←</span>';
-      if (result) {
-        result.style.display = 'block';
-        result.innerHTML =
-          'برای حفظ چالشت، متن فرم نگه داشته شد. برای دریافت تحلیل اختصاصی، شماره موبایلت را با کد یک‌بارمصرف تایید کن.';
+    try {
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ problem: details + text }),
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        showResult('دوباره وارد حساب شو و بعد دکمهٔ تحلیل را بزن.');
+        openAuth();
+        return;
       }
-      openAuth();
-    }, 650);
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        showResult(response.status < 500 && typeof data.detail === 'string'
+          ? data.detail : 'تحلیل انجام نشد. لطفاً دوباره تلاش کن.');
+        return;
+      }
+
+      showResult(typeof data.analysis === 'string' && data.analysis.trim()
+        ? data.analysis : 'پاسخ تحلیل دریافت نشد.');
+
+      const quota = $('#analysis .quota b');
+      if (quota && Number.isInteger(data.remaining_analyses)) {
+        quota.textContent = `${data.remaining_analyses.toLocaleString('fa-IR')} تحلیل رایگان`;
+      }
+    } catch {
+      showResult('ارتباط با سرویس برقرار نشد. لطفاً دوباره تلاش کن.');
+    } finally {
+      btn.disabled = false;
+    }
   });
 }
+
 
 /* ---------- جریان OTP ---------- */
 function initOtp() {
@@ -176,8 +269,9 @@ function initOtp() {
         toast('ورود با موفقیت انجام شد.');
         const result = $('#form-result');
         const ta = $('#challenge');
-        if (result && ta && ta.value.trim()) {
-          result.textContent = 'حساب تایید شد. چالش شما برای دریافت تحلیل حفظ شده است.';
+        if (window.location.pathname === '/analysis.html' && result && ta && ta.value.trim()) {
+          result.style.display = 'block';
+          result.textContent = 'حساب تأیید شد. برای شروع، دکمهٔ تحلیل رایگان چالش را بزن.';
         }
       } catch (e) {
         msg.textContent =
