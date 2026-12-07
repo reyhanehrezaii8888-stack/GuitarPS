@@ -141,6 +141,9 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (button.disabled) return;
+      const replyTip = document.getElementById('contact-reply-tip');
+replyTip.hidden = true;
+
       const payload = {
         name: value('c-name'), email: value('c-email') || null,
         subject: value('c-subject'), message: value('c-body')
@@ -162,6 +165,7 @@
         if (response.ok && (await response.json()).ok === true) {
           form.reset();
           note.textContent = 'پیام برای پشتیبانی ارسال شد.';
+          replyTip.hidden = false;
         } else {
           note.textContent = errors[response.status] || fallback;
         }
