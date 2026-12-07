@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="در GuitarPS از چه اطلاعاتی برای ورود، تحلیل نوازندگی و پشتیبانی استفاده می‌کنیم و چطور می‌توانی درخواست دسترسی، اصلاح یا حذف بدهی؟">
+  <title>حریم خصوصی و امنیت | GuitarPS</title>
+  <link rel="stylesheet" href="assets/style.css">
+
+  <style>
+    .privacy-skip {
+      position: fixed; inset-block-start: 8px; inset-inline-start: 8px;
+      z-index: 100; transform: translateY(-200%);
+      padding: 8px 12px; color: #79009f; background: #fff;
+    }
+    .privacy-skip:focus { transform: none; }
+
+    #privacy {
+      --surface: #fff; --bg: #fff; --soft: #fbf6fd; --ink: #24182d;
+      --muted: #64586e; --accent: #79009f; --line: #eae0ef; --glow: #efdafa;
+      --shadow: 0 16px 40px #4a19500b;
+      background: var(--bg); color: var(--ink); line-height: 1.85;
+    }
+    @media (prefers-color-scheme: dark) {
+      #privacy {
+        --surface: #211629; --bg: #18111e; --soft: #291931; --ink: #f9effb;
+        --muted: #d1c1d8; --accent: #edb5ff; --line: #483152; --glow: #412249;
+        --shadow: none;
+      }
+    }
+    #privacy a { color: var(--accent); text-underline-offset: 4px; }
+    #privacy a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #privacy .privacy-wrap { width: min(1080px, calc(100% - 32px)); margin-inline: auto; }
+    #privacy .privacy-hero {
+      padding-block: 32px 36px; border-bottom: 1px solid var(--line);
+      background: radial-gradient(ellipse at 15% 5%, var(--glow), transparent 62%),
+                  linear-gradient(var(--bg), var(--soft));
+    }
+    #privacy .privacy-hero-grid { display: grid; gap: 22px; align-items: center; }
+    #privacy h1 {
+      margin: 0 0 .6rem; font-size: clamp(2rem, 6vw, 3.4rem);
+      line-height: 1.4; font-weight: 900;
+    }
+    #privacy h1 span { color: var(--accent); }
+    #privacy .privacy-lead { margin: 0; max-width: 53ch; color: var(--muted); }
+    #privacy .privacy-card {
+      border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+    }
+    #privacy .privacy-quick { padding: 16px 18px; box-shadow: var(--shadow); }
+    #privacy .privacy-quick-title { display: flex; align-items: center; gap: 10px; }
+    #privacy .privacy-icon, #privacy .privacy-index {
+      display: grid; place-items: center; flex: none;
+      background: var(--soft); color: var(--accent); border-radius: 8px;
+    }
+    #privacy .privacy-icon { width: 38px; height: 38px; }
+    #privacy .privacy-index { width: 30px; height: 30px; font-size: .83rem; }
+    #privacy .privacy-layout { display: grid; gap: 18px; align-items: start; padding-block: 24px 48px; }
+    #privacy .privacy-toc { padding: 12px 15px; }
+    #privacy .privacy-toc h2 { margin: 0; font-size: .94rem; }
+    #privacy .privacy-toc-links { display: flex; flex-wrap: wrap; gap: 0 6px; }
+    #privacy .privacy-toc a {
+      display: flex; align-items: center; min-height: 44px; padding: 4px 8px;
+      color: var(--muted); text-decoration: none; border-radius: 8px; font-size: .85rem;
+    }
+    #privacy .privacy-toc a:hover, #privacy .privacy-toc a:focus-visible {
+      background: var(--soft); color: var(--accent);
+    }
+    #privacy .privacy-policy { padding-inline: clamp(16px, 4vw, 32px); box-shadow: var(--shadow); }
+    #privacy .privacy-policy section { padding-block: 22px; border-bottom: 1px solid var(--line); }
+    #privacy .privacy-policy section:last-child { border-bottom: 0; }
+    #privacy .privacy-policy section:target h2 { color: var(--accent); }
+    #privacy .privacy-policy h2 {
+      display: flex; align-items: center; gap: 10px; margin: 0 0 10px;
+      font-size: clamp(1rem, 3vw, 1.2rem); line-height: 1.6;
+    }
+    #privacy .privacy-card p { margin: .5em 0 0; color: var(--muted); font-size: .94rem; }
+    #privacy .privacy-card p a { text-decoration: underline; }
+    #privacy .privacy-help {
+      margin-top: 16px; padding: 18px; background: var(--soft);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    #privacy .privacy-help h2 { margin: 0; font-size: 1.08rem; }
+    #privacy .privacy-button {
+      display: inline-flex; align-items: center; min-height: 44px; padding: 6px 15px;
+      color: #fff; background: #79009f; border-radius: 9px;
+      font-weight: 750; font-size: .87rem; text-decoration: none;
+    }
+    #privacy .privacy-button:hover { background: #640084; }
+
+    @media (min-width: 620px) {
+      #privacy .privacy-wrap { width: min(1080px, calc(100% - 54px)); }
+      #privacy .privacy-hero-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 30px; }
+      #privacy .privacy-hero { padding-block: 54px; }
+    }
+    @media (min-width: 800px) {
+      #privacy .privacy-hero { padding-block: 66px; }
+      #privacy .privacy-layout {
+        grid-template-columns: 218px minmax(0, 1fr); gap: 24px; padding-block: 32px 64px;
+      }
+      #privacy .privacy-toc { position: sticky; top: 94px; }
+      #privacy .privacy-toc-links { display: grid; }
+    }
+  </style>
+</head>
+<body>
+  <a class="privacy-skip" href="#privacy">رفتن به محتوای اصلی</a>
+  <div id="site-header"></div>
+
+  <main id="privacy" tabindex="-1">
+    <div class="privacy-hero">
+      <div class="privacy-wrap privacy-hero-grid">
+        <div>
+          <h1>حریم خصوصی <span>و امنیت</span></h1>
+          <p class="privacy-lead">در GuitarPS از چه اطلاعاتی استفاده می‌کنیم و چطور می‌توانی دربارهٔ اطلاعاتت درخواست بدهی؟</p>
+        </div>
+        <aside class="privacy-card privacy-quick" aria-label="نکتهٔ مهم دربارهٔ فرم تحلیل">
+          <div class="privacy-quick-title">
+            <span class="privacy-icon">
+              <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"
+                   fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                <rect x="5" y="10" width="14" height="11" rx="2"/>
+                <path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>
+              </svg>
+            </span>
+            <strong>فقط دربارهٔ نوازندگی بنویس</strong>
+          </div>
+          <p>شمارهٔ موبایل یا اطلاعات شخصی‌ات را در متن چالش ننویس.</p>
+        </aside>
+      </div>
+    </div>
+
+    <div class="privacy-wrap privacy-layout">
+      <nav class="privacy-card privacy-toc" aria-labelledby="privacy-contents">
+        <h2 id="privacy-contents">در این صفحه</h2>
+        <div class="privacy-toc-links">
+          <a href="#account">ورود به حساب</a>
+          <a href="#analysis">تحلیل نوازندگی</a>
+          <a href="#support">تماس با پشتیبانی</a>
+          <a href="#requests">درخواست دربارهٔ اطلاعاتت</a>
+        </div>
+      </nav>
+
+      <div>
+        <article class="privacy-card privacy-policy" aria-label="سیاست حریم خصوصی GuitarPS">
+          <section id="account" aria-labelledby="account-title">
+            <h2 id="account-title"><span class="privacy-index" aria-hidden="true">۱</span> ورود به حساب</h2>
+            <p>از شمارهٔ موبایلت برای ارسال کد ورود و مدیریت سهمیهٔ تحلیل حسابت استفاده می‌کنیم. کد ورود را با کسی به اشتراک نگذار، حتی با پشتیبانی.</p>
+          </section>
+          <section id="analysis" aria-labelledby="analysis-title">
+            <h2 id="analysis-title"><span class="privacy-index" aria-hidden="true">۲</span> تحلیل نوازندگی</h2>
+            <p>وقتی چالش نوازندگی‌ات را برای تحلیل می‌فرستی، متن آن به یک سرویس هوش مصنوعی ارسال می‌شود تا تحلیل و پیشنهاد تمرین بگیری.</p>
+          </section>
+          <section id="support" aria-labelledby="support-title">
+            <h2 id="support-title"><span class="privacy-index" aria-hidden="true">۳</span> تماس با پشتیبانی</h2>
+            <p>از پیام و اطلاعاتی که در فرم تماس وارد می‌کنی برای پاسخ‌گویی و پیگیری پیام استفاده می‌کنیم.</p>
+          </section>
+          <section id="requests" aria-labelledby="requests-title">
+            <h2 id="requests-title"><span class="privacy-index" aria-hidden="true">۴</span> درخواست دربارهٔ اطلاعاتت</h2>
+            <p>برای دسترسی به اطلاعات شخصی‌ات، اصلاح آن‌ها یا ثبت درخواست حذف، از طریق <a href="contact.html">فرم تماس</a> به پشتیبانی پیام بده.</p>
+          </section>
+        </article>
+
+        <aside class="privacy-card privacy-help" aria-labelledby="privacy-help-title">
+          <div>
+            <h2 id="privacy-help-title">دربارهٔ اطلاعات حسابت سؤالی داری؟</h2>
+            <p>از فرم تماس استفاده کن یا به <a href="mailto:info@guitarreyhane.ir"><bdi dir="ltr">info@guitarreyhane.ir</bdi></a> پیام بده.</p>
+          </div>
+          <a class="privacy-button" href="contact.html">رفتن به فرم تماس</a>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <div class="modal-back" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal">
+      <button type="button" class="close" aria-label="بستن" onclick="closeAuth()">&#215;</button>
+      <h3 id="auth-title">ورود به GuitarPS</h3>
+      <p id="auth-desc">شماره موبایلت را وارد کن تا کد تأیید برایت پیامک شود.</p>
+
+      <div class="auth-step active" id="step-phone">
+        <label for="phone">شماره موبایل</label>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxxx">
+        <div class="auth-msg" id="phone-msg" aria-live="polite"></div>
+        <button type="button" class="primary" id="request-otp">دریافت کد تأیید</button>
+      </div>
+
+      <div class="auth-step" id="step-otp">
+        <label for="otp">کد پیامک‌شده</label>
+        <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="-----">
+        <div class="auth-msg" id="otp-msg" aria-live="polite"></div>
+        <button type="button" class="primary" id="verify-otp">تأیید و ادامه</button>
+        <button type="button" class="back-link" id="back-phone">&#8592; تغییر شماره موبایل</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="assets/app.js"></script>
+  <script>
+    function loadSharedLayout() {
+      const parts = [
+        ['site-header', './assets/header.html'],
+        ['site-footer', './assets/footer.html']
+      ];
+
+      for (const [id, path] of parts) {
+        const slot = document.getElementById(id);
+
+        fetch(path)
+          .then(response => {
+            if (!response.ok) throw new Error(`بارگذاری ${path} ناموفق بود`);
+            return response.text();
+          })
+          .then(html => {
+            if (id === 'site-header') {
+              slot.outerHTML = html;
+
+              if (typeof markActiveNav === 'function') markActiveNav();
+              if (typeof closeMenu === 'function') {
+                document.querySelectorAll('.topbar .links a').forEach(link => {
+                  link.addEventListener('click', closeMenu);
+                });
+              }
+            } else {
+              slot.innerHTML = html;
+              slot.querySelector('a[href="privacy.html"], a[href="./privacy.html"]')
+                ?.setAttribute('aria-current', 'page');
+            }
+          })
+          .catch(error => console.error(error));
+      }
+    }
+
+    loadSharedLayout();
+  </script>
+</body>
+</html>
