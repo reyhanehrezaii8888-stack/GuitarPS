@@ -257,7 +257,7 @@ function initOtp() {
         const r = await fetch(API_BASE + '/api/auth/otp/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, otp }),
+          body: JSON.stringify({ phone, code: otp }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || d.message || 'کد تایید معتبر نیست.');
