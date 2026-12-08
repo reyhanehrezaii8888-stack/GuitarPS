@@ -237,6 +237,8 @@ function initAnalyze() {
   };
 
   btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+
     const text = challenge.value.trim();
     const maxLength = 2000;
 
@@ -262,6 +264,8 @@ function initAnalyze() {
 
     btn.disabled = true;
     showResult('در حال تحلیل چالش…');
+    const closeWaiting = showAnalysisWaitingScreen();
+    let needsLogin = false;
 
     try {
       const response = await fetch('/api/analyze', {
@@ -277,7 +281,7 @@ function initAnalyze() {
         localStorage.removeItem(TOKEN_KEY);
         syncAccountNav();
         showResult('دوباره وارد حساب شو و بعد دکمهٔ تحلیل را بزن.');
-        openAuth();
+        needsLogin = true;
         return;
       }
 
@@ -300,8 +304,128 @@ function initAnalyze() {
       showResult('ارتباط با سرویس برقرار نشد. لطفاً دوباره تلاش کن.');
     } finally {
       btn.disabled = false;
+      closeWaiting();
+
+      if (needsLogin) {
+        openAuth();
+      } else if (result) {
+        result.setAttribute('tabindex', '-1');
+        result.style.scrollMarginTop = '88px';
+        result.focus({ preventScroll: true });
+        result.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
     }
   });
+}
+
+/* ---------- صفحهٔ انتظار تحلیل ---------- */
+function showAnalysisWaitingScreen() {
+  const waiting = document.createElement('dialog');
+  if (typeof waiting.showModal !== 'function') return () => {};
+
+  waiting.id = 'gps-analysis-wait';
+  waiting.setAttribute('aria-labelledby', 'gps-wait-title');
+  waiting.setAttribute('aria-describedby', 'gps-wait-summary');
+
+  const css = document.createElement('style');
+  css.textContent = `
+    #gps-analysis-wait {
+      --wait-bg:#fbf8fc;--wait-paper:#fff;--wait-ink:#25172d;--wait-muted:#66596e;
+      --wait-line:#ebdfef;--wait-violet:#79009f;--wait-tint:#f6ebfb;--wait-glow:#ead3f6;
+      --wait-dot:#b488c0;--wait-shadow:#36104313;--wait-brand:#9100be;
+      position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;
+      width:100%;height:100%;overflow:auto;overscroll-behavior:contain;
+      background:radial-gradient(ellipse at 50% 35%,var(--wait-glow),transparent 60%),var(--wait-bg);
+      color:var(--wait-ink);font:inherit;line-height:1.85;
+    }
+    #gps-analysis-wait[open]{display:flex;flex-direction:column}
+    #gps-analysis-wait, #gps-analysis-wait *{box-sizing:border-box}
+    #gps-analysis-wait::backdrop{background:#24102d66}
+    #gps-analysis-wait .wait-top{background:var(--wait-paper);border-bottom:1px solid var(--wait-line);padding:15px 16px}
+    #gps-analysis-wait .wait-brand{width:min(1050px,100%);margin:auto;display:flex;align-items:center;gap:10px;font-size:1.15rem;font-weight:900}
+    #gps-analysis-wait .wait-mark{width:37px;height:37px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#a222cb,#79009f);box-shadow:0 5px 16px #9100be38}
+    #gps-analysis-wait .wait-center{flex:1;display:grid;place-items:center;padding:22px 16px}
+    #gps-analysis-wait .wait-card{width:min(100%,600px);position:relative;isolation:isolate;overflow:hidden;text-align:center;background:var(--wait-paper);border:1px solid var(--wait-line);border-radius:23px;padding:clamp(24px,6vw,47px) clamp(17px,6vw,48px);box-shadow:0 20px 65px var(--wait-shadow)}
+    #gps-analysis-wait .wait-card::before{content:'';position:absolute;inset:0 0 auto;height:215px;background:radial-gradient(circle,var(--wait-dot) 1px,transparent 1.2px) 50% 50%/15px 15px;opacity:.26;mask-image:radial-gradient(ellipse 49% 75% at 50% 5%,black,transparent 94%);z-index:-1}
+    #gps-analysis-wait .wait-card::after{content:'';position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--wait-brand),transparent);opacity:.55}
+    #gps-analysis-wait .wait-figure{position:relative;width:min(100%,246px);height:142px;margin:0 auto 17px;display:grid;place-items:center;color:var(--wait-brand)}
+    #gps-analysis-wait .wait-figure::before{content:'';position:absolute;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle,var(--wait-tint) 60%,transparent 70%);box-shadow:0 0 48px var(--wait-tint)}
+    #gps-analysis-wait .wait-figure svg{position:relative;display:block;width:100%;height:auto}
+    #gps-analysis-wait .wait-strings path{transform-box:fill-box;transform-origin:center;animation:gps-wait-pluck 1.7s ease-in-out infinite}
+    #gps-analysis-wait .wait-strings path:nth-child(2){animation-delay:-.25s}
+    #gps-analysis-wait .wait-strings path:nth-child(3){animation-delay:-.47s}
+    #gps-analysis-wait .wait-strings path:nth-child(4){animation-delay:-.67s}
+    #gps-analysis-wait .wait-strings path:nth-child(5){animation-delay:-.92s}
+    #gps-analysis-wait .wait-strings path:nth-child(6){animation-delay:-1.14s}
+    @keyframes gps-wait-pluck{0%,100%{transform:scaleY(.14)}32%{transform:scaleY(1)}60%{transform:scaleY(-.67)}80%{transform:scaleY(.62)}}
+    #gps-analysis-wait .wait-kicker{display:inline-block;color:var(--wait-violet);background:var(--wait-tint);border-radius:999px;padding:3px 12px;font-size:.76rem;font-weight:700}
+    #gps-wait-title{font-size:clamp(1.33rem,5vw,2rem);line-height:1.5;font-weight:900;margin:12px 0 7px;letter-spacing:-.022em;outline:none}
+    #gps-wait-summary{color:var(--wait-muted);max-width:35ch;margin:0 auto;font-size:clamp(.88rem,2.6vw,1rem)}
+    #gps-analysis-wait .wait-dots{display:flex;justify-content:center;gap:7px;margin:22px auto 14px;color:var(--wait-brand)}
+    #gps-analysis-wait .wait-dots span{width:6px;height:6px;background:currentColor;border-radius:50%;animation:gps-wait-beat 1.5s ease-in-out infinite}
+    #gps-analysis-wait .wait-dots span:nth-child(2){animation-delay:.16s}
+    #gps-analysis-wait .wait-dots span:nth-child(3){animation-delay:.32s}
+    @keyframes gps-wait-beat{0%,80%,100%{opacity:.35}40%{opacity:1;transform:translateY(-4px)}}
+    #gps-analysis-wait .wait-tip{font-size:.78rem;color:var(--wait-muted);margin:0}
+    @media(prefers-color-scheme:dark){#gps-analysis-wait{--wait-bg:#180f1e;--wait-paper:#221529;--wait-ink:#fff1ff;--wait-muted:#c5b0cc;--wait-line:#40284b;--wait-violet:#eca6ff;--wait-tint:#321c3d;--wait-glow:#502659;--wait-dot:#82578c;--wait-shadow:#0005;--wait-brand:#c051e0}}
+    @media(prefers-reduced-motion:reduce){#gps-analysis-wait *{animation:none!important}}
+  `;
+
+  const cleanup = () => {
+    if (waiting.open) waiting.close();
+    waiting.remove();
+    css.remove();
+  };
+
+  try {
+    waiting.innerHTML = `
+    <div class="wait-top">
+      <div class="wait-brand">
+        <span class="wait-mark" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3c4 0 8 1.7 8 5.3 0 3.9-4.9 10.7-7.1 12.4a1.4 1.4 0 0 1-1.8 0C8.9 19 4 12.2 4 8.3 4 4.7 8 3 12 3Z"/>
+            <path d="M8.5 8.5h7m-5.5 3h4"/>
+          </svg>
+        </span>
+        <bdi>GuitarPS</bdi>
+      </div>
+    </div>
+    <div class="wait-center">
+      <div class="wait-card">
+        <div class="wait-figure" aria-hidden="true">
+          <svg viewBox="0 0 260 148" fill="none">
+            <circle cx="130" cy="74" r="60" fill="var(--wait-tint)" stroke="currentColor" stroke-opacity=".27"/>
+            <circle cx="130" cy="74" r="49" stroke="currentColor" stroke-opacity=".19" stroke-dasharray="2 5"/>
+            <circle cx="130" cy="74" r="39" stroke="currentColor" stroke-opacity=".11"/>
+            <path d="M15 48h230M15 58h230M15 68h230M15 78h230M15 88h230M15 98h230" stroke="currentColor" stroke-opacity=".18"/>
+            <g class="wait-strings" stroke="currentColor" stroke-linecap="round">
+              <path d="M15 48h47c30 0 42-12 68-12s38 12 68 12h47" stroke-width="1.15" opacity=".6"/>
+              <path d="M15 58h47c30 0 42-17 68-17s38 17 68 17h47" stroke-width="1.25" opacity=".7"/>
+              <path d="M15 68h47c30 0 42-20 68-20s38 20 68 20h47" stroke-width="1.4" opacity=".82"/>
+              <path d="M15 78h47c30 0 42-19 68-19s38 19 68 19h47" stroke-width="1.55"/>
+              <path d="M15 88h47c30 0 42-16 68-16s38 16 68 16h47" stroke-width="1.65" opacity=".83"/>
+              <path d="M15 98h47c30 0 42-12 68-12s38 12 68 12h47" stroke-width="1.8" opacity=".7"/>
+            </g>
+            <path d="M199 24v12m-6-6h12M59 109v8m-4-4h8" stroke="currentColor" stroke-linecap="round" opacity=".7"/>
+          </svg>
+        </div>
+        <span class="wait-kicker">تحلیل چالش نوازندگی</span>
+        <h2 id="gps-wait-title" tabindex="-1" autofocus>هوش مصنوعی در حال تحلیل چالش توست…</h2>
+        <p id="gps-wait-summary">داریم توضیح چالشت رو بررسی می‌کنیم تا یک تمرین متناسب با سطح نوازندگیت پیشنهاد بدیم.</p>
+        <div class="wait-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="wait-tip">به‌محض آماده‌شدن، نتیجه همین‌جا نمایش داده می‌شه.</p>
+      </div>
+    </div>`;
+
+    document.head.append(css);
+    document.body.append(waiting);
+    waiting.showModal();
+  } catch {
+    cleanup();
+    return () => {};
+  }
+
+  return cleanup;
 }
 
 
