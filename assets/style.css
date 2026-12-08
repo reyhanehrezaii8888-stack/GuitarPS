@@ -17,6 +17,21 @@ button{cursor:pointer}
 .login,.outline{background:white;border:1px solid var(--line);border-radius:9px;padding:9px 17px;font-weight:700;color:var(--ink)}
 .primary{border:0;border-radius:10px;padding:12px 21px;background:linear-gradient(115deg,#a222cb,#79009f);color:#fff;font-weight:800;box-shadow:0 8px 20px #9100be2d;transition:.2s}
 .primary:hover{transform:translateY(-2px);box-shadow:0 12px 24px #9100be42}
+html[data-gps-signed-in] [data-gps-guest]{display:none}
+html[data-gps-signed-in] [data-gps-account]{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.account-wrap{width:min(720px,calc(100% - 36px));margin:clamp(28px,8vw,80px) auto}
+.account-panel{padding:clamp(22px,5vw,44px);border:1px solid var(--line);border-radius:24px;background:#fff;box-shadow:0 14px 40px #9100be12}
+.account-panel h1{margin:8px 0;font-size:clamp(1.8rem,5vw,2.6rem)}
+.account-panel p{margin:0 0 20px;color:var(--muted)}
+.account-quota{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--soft);border-radius:14px;padding:14px 18px;margin:0 0 22px}
+.account-quota strong{color:var(--p);font-size:1.6rem}
+.account-actions{display:flex;flex-wrap:wrap;gap:10px}
+.account-history{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
+.account-history h2{font-size:1.15rem;margin:0 0 12px}
+.account-history ul{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.account-history li{padding:12px 16px;border:1px solid var(--line);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.account-wrap :is(.primary,.outline){display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.account-wrap [hidden]{display:none}
 .menu{display:none;border:0;background:none;font-size:24px}
 .hero{overflow:hidden;padding:76px 0 82px;background:radial-gradient(ellipse at 8% 18%,#f7ebfc 0,transparent 35%),linear-gradient(180deg,#fff,#fdfbfe)}
 .hero-grid{display:grid;grid-template-columns:1.02fr .98fr;align-items:center;gap:54px}

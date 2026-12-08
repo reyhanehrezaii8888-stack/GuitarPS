@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>حساب من | GuitarPS</title>
+  <link rel="stylesheet" href="/assets/style.css?v=account2">
+  <script src="/assets/app.js?v=account2" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap nav">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">&#9835;</span>GuitarPS</a>
+      <a href="/">خانه</a>
+    </div>
+  </header>
+  <main class="account-wrap">
+    <section class="account-panel" id="account-panel" aria-labelledby="account-title">
+      <span class="kicker">GuitarPS</span>
+      <h1 id="account-title">حساب من</h1>
+      <p id="account-status" role="status">در حال بررسی حساب…</p>
+      <div id="account-content" hidden>
+        <div class="account-quota"><span>تحلیل رایگان باقی‌مانده</span><strong id="account-quota"></strong></div>
+        <div class="account-actions">
+          <a class="primary" href="/analysis.html">شروع تحلیل چالش <span aria-hidden="true">←</span></a>
+          <button class="outline" id="account-logout" type="button">خروج از حساب</button>
+        </div>
+        <section class="account-history" aria-labelledby="account-history-title">
+          <h2 id="account-history-title">چالش‌های اخیر</h2>
+          <p id="account-challenges-empty" hidden>هنوز چالشی برای تحلیل نفرستادی.</p>
+          <ul id="account-challenges" hidden></ul>
+        </section>
+      </div>
+      <a class="primary" id="account-login" href="/#login" hidden>ورود با پیامک</a>
+      <button class="outline" id="account-retry" type="button" hidden>تلاش دوباره</button>
+    </section>
+  </main>
+</body>
+</html>
