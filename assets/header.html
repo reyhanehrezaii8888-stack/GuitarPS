@@ -10,6 +10,15 @@
       <a href="contact.html">تماس با ما</a>
       <a href="analysis.html">تحلیل چالش</a>
     </nav>
-    <div class="nav-actions"><button class="login" onclick="openAuth()">ورود / ثبت‌نام</button></div>
+    <div class="nav-actions">
+      <button class="login" data-gps-guest onclick="openAuth()">ورود / ثبت‌نام</button>
+      <a class="login" data-gps-account href="/account.html" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="8" r="3.5"/>
+          <path d="M4.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2"/>
+        </svg>
+        حساب من
+      </a>
+    </div>
   </div>
 </header>
