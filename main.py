@@ -57,6 +57,7 @@ SMS_IR_TEMPLATE_ID = os.getenv("SMS_IR_TEMPLATE_ID", "")
 # اطلاعات ورود به پنل ادمین
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+ADMIN_PUBLIC_ORIGIN = os.getenv("ADMIN_PUBLIC_ORIGIN", "https://app.guitarreyhane.ir")
 
 # ---------------------------------------------------------------
 # مسیر دیتابیس SQLite
@@ -366,10 +367,10 @@ async def protect_admin_responses(request: Request, call_next):
 
 
 def verify_admin(request: Request, credentials: HTTPBasicCredentials = Depends(security_basic)):
-    # An unrelated origin must not be able to read admin data using cached browser credentials.
+    # Compare against the public origin, not the internal HTTP URL after TLS termination.
     origin = request.headers.get('origin')
     if (request.headers.get('sec-fetch-site', 'none') not in {'none', 'same-origin'}
-            or (origin is not None and origin != f'{request.url.scheme}://{request.url.netloc}')):
+            or (origin is not None and origin != ADMIN_PUBLIC_ORIGIN)):
         raise HTTPException(403, detail="این درخواست مجاز نیست")
     if not ADMIN_USERNAME.strip() or len(ADMIN_PASSWORD.strip()) < 16:
         raise HTTPException(503, detail="دسترسی مدیریت تنظیم نشده است")

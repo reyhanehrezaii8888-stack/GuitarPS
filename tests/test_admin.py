@@ -24,7 +24,8 @@ class AdminTest(unittest.TestCase):
             stack.enter_context(patch.object(main, key, value))
         for owner, method in [(main, "get_ai_client"), (main.requests, "post")]:
             stack.enter_context(patch.object(owner, method, side_effect=AssertionError("Live service called")))
-        self.client = stack.enter_context(TestClient(main.app, base_url="https://testserver"))
+        # Model TLS termination: Uvicorn sees HTTP while the browser sends the public HTTPS origin.
+        self.client = stack.enter_context(TestClient(main.app, base_url="http://internal.test"))
         self.path = "/api/admin/users"
 
     def test_panel_shell_and_access_control(self):
@@ -99,11 +100,13 @@ class AdminTest(unittest.TestCase):
             user = conn.execute("INSERT INTO users (phone, display_name, password_hash, used_analyses, created_at) "
                                 "VALUES (?, ?, ?, ?, '2026-12-09')", ('09000001111', 'Billing test', 'private-hash', 2)).lastrowid
         grant = {'user_id': user, 'days': 30, 'reason': '  Local test grant  '}
-        headers = {'X-Admin-Action': '1', 'Origin': 'https://testserver'}
+        headers = {'X-Admin-Action': '1', 'Origin': 'https://app.guitarreyhane.ir', 'Sec-Fetch-Site': 'same-origin'}
         self.assertEqual(self.client.post(path, json=grant, headers=headers).status_code, 401)
         self.assertEqual(self.client.post(path, auth=self.auth, json=grant).status_code, 403)
-        self.assertEqual(self.client.post(path, auth=self.auth, json=grant,
-                                         headers={**headers, 'Origin': 'https://other.test'}).status_code, 403)
+        for origin in ('https://other.test', 'http://internal.test', 'http://app.guitarreyhane.ir'):
+            with self.subTest(origin=origin):
+                self.assertEqual(self.client.post(path, auth=self.auth, json=grant,
+                                                 headers={**headers, 'Origin': origin}).status_code, 403)
         self.assertEqual(self.client.post(path, auth=self.auth, json={**grant, 'reason': '   '}, headers=headers).status_code, 422)
         self.assertEqual(self.client.post(path, auth=self.auth, json={**grant, 'user_id': user + 1}, headers=headers).status_code, 404)
         response = self.client.post(path, auth=self.auth, json=grant, headers=headers)
