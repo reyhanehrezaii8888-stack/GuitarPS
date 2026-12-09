@@ -12,6 +12,7 @@ AMOUNT_RIALS = 3_990_000
 DURATION = 30 * 86400
 ORDER_TTL = 20 * 60
 USERNAME = re.compile(r"[A-Za-z0-9_]{3,32}")
+TEST_PROVIDER = 'WALLET-TEST-1111111111111111'  # Public value from docs.bale.ai.
 START = re.compile(r"/start (vips_[A-Za-z0-9_-]{32})")
 CHARGE = re.compile(r"[^\s\x00-\x1f\x7f]{1,128}")
 
@@ -20,6 +21,20 @@ def test_checkout_enabled(db_file):
     db = Path(db_file).resolve()
     return (os.getenv('BALE_PAYMENTS_ENABLED') == '1' and os.getenv('BALE_TEST_MODE') == '1'
             and bool(os.getenv('DB_PATH')) and db != Path('/data') and Path('/data') not in db.parents)
+
+
+def production_checkout_config(db_file):
+    if (os.getenv('BALE_PAYMENTS_ENABLED') != '1' or os.getenv('BALE_TEST_MODE') != '0'
+            or Path('/data') not in Path(db_file).resolve().parents):
+        return None
+    username = os.getenv('BALE_BOT_USERNAME', '')
+    token = os.getenv('BALE_BOT_TOKEN', '')
+    provider = os.getenv('BALE_WALLET_PROVIDER_TOKEN', '')
+    if (not USERNAME.fullmatch(username) or not re.fullmatch(r'[A-Za-z0-9:_-]+', token)
+            or not provider or any(c.isspace() for c in provider)
+            or provider.upper().startswith('WALLET-TEST-')):
+        return None
+    return username, token, provider
 
 
 def init_bale(conn):
@@ -48,11 +63,11 @@ def init_bale(conn):
 
 
 def create_order(conn, user_id, now):
-    # Reuse a pending order during its purchase window. Never accept client prices or user IDs.
+    # A reserved checkout may already have moved money. Do not issue another invoice until it is resolved.
     existing = conn.execute("""
         SELECT o.payment_id, o.start_token FROM bale_orders o JOIN billing_payments p ON p.id = o.payment_id
-        WHERE p.user_id = ? AND p.status = 'pending' AND o.expires_at > ?
-        ORDER BY p.id DESC LIMIT 1
+        WHERE p.user_id = ? AND p.status = 'pending' AND (o.expires_at > ? OR o.checkout_id IS NOT NULL)
+        ORDER BY o.checkout_id IS NOT NULL DESC, p.id DESC LIMIT 1
     """, (user_id, now)).fetchone()
     if existing:
         return existing['payment_id'], existing['start_token']

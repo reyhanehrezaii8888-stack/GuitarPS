@@ -3,21 +3,12 @@ import fcntl
 import logging
 import os
 import time
-from contextlib import closing, contextmanager
 from pathlib import Path
 
-from bale_billing import BaleClient, BaleUnavailable, BaleWorker, test_checkout_enabled
-from main import DB_FILE, get_db_connection, init_db
+from bale_billing import TEST_PROVIDER, BaleClient, BaleUnavailable, BaleWorker, test_checkout_enabled
+from main import DB_FILE, bale_transaction as transaction, init_db
 
-TEST_PROVIDER = 'WALLET-TEST-1111111111111111'  # Public test value from docs.bale.ai.
 logger = logging.getLogger('guitarps.bale')
-
-
-@contextmanager
-def transaction():
-    with closing(get_db_connection()) as conn, conn:
-        conn.execute('BEGIN IMMEDIATE')
-        yield conn
 
 
 def main():

@@ -25,7 +25,8 @@ from dotenv import load_dotenv
 from contact_api import router as contact_router
 from admin_billing import has_active_vips, init_billing, list_billing, record_manual_payment
 from bale_billing import USERNAME as BALE_USERNAME_PATTERN
-from bale_billing import create_order, init_bale, order_status, test_checkout_enabled
+from bale_billing import create_order, init_bale, order_status, production_checkout_config, test_checkout_enabled
+from bale_production import ProductionBalePoller
 
 
 load_dotenv()
@@ -181,9 +182,29 @@ def init_db() -> None:
         conn.close()
 
 
+@contextmanager
+def bale_transaction():
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        yield conn
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+    config = production_checkout_config(DB_FILE)
+    app.state.bale_poller = ProductionBalePoller(DB_FILE, bale_transaction, config) if config else None
+    if app.state.bale_poller is not None:
+        app.state.bale_poller.start()
+    elif os.getenv('BALE_PAYMENTS_ENABLED') == '1' and not test_checkout_enabled(DB_FILE):
+        logger.warning('Bale checkout is disabled: production configuration is incomplete or invalid.')
+
+
+@app.on_event("shutdown")
+def stop_bale_poller() -> None:
+    poller = getattr(app.state, 'bale_poller', None)
+    if poller is not None:
+        poller.stop()
 
 
 def get_ai_client() -> OpenAI:
@@ -373,8 +394,15 @@ async def protect_private_responses(request: Request, call_next):
 
 @app.post('/api/billing/bale/orders', status_code=201)
 def create_bale_order(phone: str = Depends(get_current_user)):
-    username = os.getenv('BALE_BOT_USERNAME', '')
-    if not test_checkout_enabled(DB_FILE) or not BALE_USERNAME_PATTERN.fullmatch(username):
+    poller = getattr(app.state, 'bale_poller', None)
+    if (poller is not None and os.getenv('BALE_PAYMENTS_ENABLED') == '1'
+            and os.getenv('BALE_ACCEPT_NEW_ORDERS') == '1' and poller.ready()):
+        username = poller.username
+    elif test_checkout_enabled(DB_FILE):
+        username = os.getenv('BALE_BOT_USERNAME', '')
+    else:
+        username = ''
+    if not BALE_USERNAME_PATTERN.fullmatch(username):
         raise HTTPException(503, detail='خرید با کیف پول بله فعلاً فعال نیست.')
     with closing(get_db_connection()) as conn, conn:
         conn.execute('BEGIN IMMEDIATE')

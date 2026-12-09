@@ -4,13 +4,14 @@ import time
 import unittest
 from contextlib import ExitStack, closing
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
 
 import main
-from bale_billing import AMOUNT_RIALS, DURATION, ORDER_TTL, BaleUnavailable, BaleWorker
+from bale_billing import AMOUNT_RIALS, DURATION, ORDER_TTL, BaleUnavailable, BaleWorker, production_checkout_config
+from bale_production import ProductionBalePoller
 from bale_worker import TEST_PROVIDER, transaction
 
 
@@ -31,6 +32,37 @@ class FakeBale:
         if method in ('sendInvoice', 'answerPreCheckoutQuery'):
             return True
         raise AssertionError(method)
+
+
+class BaleProductionTest(unittest.TestCase):
+    settings = dict(BALE_TEST_MODE='0', BALE_PAYMENTS_ENABLED='1', BALE_BOT_USERNAME='GuitarPSbot',
+                    BALE_BOT_TOKEN='mock-bot-token', BALE_WALLET_PROVIDER_TOKEN='mock-wallet-provider')
+
+    def test_production_rejects_unsafe_configuration(self):
+        with patch.dict(os.environ, self.settings, clear=True):
+            db = '/data/guitarps.db'
+            self.assertEqual(production_checkout_config(db), ('GuitarPSbot', 'mock-bot-token', 'mock-wallet-provider'))
+            self.assertIsNone(production_checkout_config('/tmp/guitarps.db'))
+            for changed in ({'BALE_TEST_MODE': '1'}, {'BALE_PAYMENTS_ENABLED': '0'}, {'BALE_BOT_TOKEN': ''},
+                            {'BALE_WALLET_PROVIDER_TOKEN': ''}, {'BALE_WALLET_PROVIDER_TOKEN': TEST_PROVIDER},
+                            {'BALE_BOT_USERNAME': '@bad'}):
+                with patch.dict(os.environ, changed):
+                    self.assertIsNone(production_checkout_config(db))
+
+    def test_poller_checks_identity_and_fails_closed_when_stale(self):
+        poller = ProductionBalePoller('/data/guitarps.db', Mock(),
+                                      ('GuitarPSbot', 'mock-bot-token', 'mock-wallet-provider'))
+        poller.api = Mock()
+        poller.api.call.return_value = {'username': 'differentbot'}
+        with self.assertRaises(ValueError):
+            poller.poll()
+        poller.api.call.assert_called_once_with('getMe')
+        self.assertFalse(poller.ready())
+        with patch.object(poller.thread, 'is_alive', return_value=True):
+            poller.last_success = time.monotonic()
+            self.assertTrue(poller.ready())
+            poller.last_success -= 13
+            self.assertFalse(poller.ready())
 
 
 class BalePaymentTest(unittest.TestCase):
@@ -104,6 +136,24 @@ class BalePaymentTest(unittest.TestCase):
         self.assertEqual(self.status(order_id), 'pending')
         self.assertFalse(self.active())
         self.assertEqual(self.fake.calls, [])
+
+    def test_production_orders_require_independent_sales_switch_and_healthy_poller(self):
+        fake_poller = Mock(username='GuitarPSbot')
+        with patch.object(main.app.state, 'bale_poller', fake_poller), patch.dict(os.environ, BALE_TEST_MODE='0'):
+            with patch.dict(os.environ, BALE_ACCEPT_NEW_ORDERS='0'):
+                self.assertEqual(self.client.post(self.path, headers=self.headers[0]).status_code, 503)
+            with patch.dict(os.environ, BALE_ACCEPT_NEW_ORDERS='1'):
+                fake_poller.ready.return_value = False
+                self.assertEqual(self.client.post(self.path, headers=self.headers[0]).status_code, 503)
+                fake_poller.ready.return_value = True
+                self.order()
+
+    def test_reserved_order_is_reused_even_after_purchase_window(self):
+        order_id, start = self.order()
+        self.checkout(self.invoice(start), True)
+        with patch('main.time.time', return_value=self.now + ORDER_TTL + 1):
+            self.assertEqual(self.order(), (order_id, start))
+            self.assertEqual(self.status(order_id), 'pending')
 
     def test_only_paid_receipt_activates_and_replay_does_not_extend(self):
         order_id, start = self.order()
