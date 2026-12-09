@@ -55,7 +55,11 @@
               <li>اولویت پردازش</li>
               <li>کمتر از هزینه نصف یک جلسه کلاس خصوصی!</li>
             </ul>
-            <button class="primary" onclick="openAuth()">انتخاب پلن ViPS</button>
+            <button class="primary" id="bale-buy" type="button">خرید ViPS با بله</button>
+            <p id="bale-status" role="status" aria-live="polite"></p>
+            <p><a id="bale-link" rel="noreferrer" target="_blank" hidden>باز کردن صورتحساب در ربات بله</a></p>
+            <button class="outline" id="bale-check" type="button" hidden>بررسی وضعیت پرداخت</button>
+            <p><a href="account.html">مشاهدهٔ وضعیت اشتراک در حساب</a></p>
           </article>
         </div>
       </div>
@@ -85,7 +89,7 @@
           </table>
 
           <div class="note">
-            پرداخت‌ها از طریق درگاه بانکی امن انجام می‌شود و اطلاعات کارت روی سرورهای GuitarPS ذخیره نمی‌شود.
+            در صورت فعال بودن خرید با بله، پرداخت در کیف پول بله انجام می‌شود. اشتراک پس از تأیید پرداخت فعال می‌شود.
             در صورت بروز مشکل در پرداخت، با پشتیبانی تماس بگیر تا بررسی شود.
           </div>
 
@@ -104,6 +108,7 @@
 
   <div class="toast" id="toast" role="status"></div>
   <script src="assets/app.js?v=password2"></script>
+  <script src="assets/bale-checkout.js?v=1" defer></script>
   <script>
     function loadSharedLayout() {
       for (const [id, path] of [
