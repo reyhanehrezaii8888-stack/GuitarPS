@@ -94,6 +94,13 @@ def order_status(conn, user_id, order_id, now):
 class BaleUnavailable(Exception):
     """Do not expose requests exceptions: their URLs may contain the bot token."""
 
+    def __init__(self, method, reason='unexpected_response', http_status=None, api_code=None):
+        super().__init__(method)
+        self.method = method
+        self.reason = reason
+        self.http_status = http_status
+        self.api_code = api_code
+
 
 class BaleClient:
     def __init__(self, token):
@@ -104,12 +111,18 @@ class BaleClient:
     def call(self, method, **data):
         try:
             response = requests.post(self.base + method, json=data, timeout=(3, 4), allow_redirects=False)
+        except requests.RequestException as exc:
+            raise BaleUnavailable(method, type(exc).__name__) from None
+        try:
             result = response.json()
-            if response.status_code == 200 and isinstance(result, dict) and result.get('ok') is True and 'result' in result:
-                return result['result']
-        except (requests.RequestException, ValueError):
-            pass
-        raise BaleUnavailable(method)
+        except ValueError:
+            raise BaleUnavailable(method, 'non_json_response', response.status_code) from None
+        if response.status_code == 200 and isinstance(result, dict) and result.get('ok') is True and 'result' in result:
+            return result['result']
+        code = result.get('error_code') if isinstance(result, dict) else None
+        # Include only standard numeric status codes, never any remote error text.
+        api_code = code if type(code) is int and 100 <= code <= 599 else None
+        raise BaleUnavailable(method, 'api_rejected', response.status_code, api_code)
 
 
 def object_or_empty(value):
