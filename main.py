@@ -200,7 +200,8 @@ class PasswordLoginIn(BaseModel):
 class ProfilePasswordIn(BaseModel):
     phone: str = Field(..., min_length=10, max_length=15)
     name: str | None = Field(default=None, max_length=80)
-    password: str = Field(..., min_length=15, max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
+
 
 
 @app.exception_handler(RequestValidationError)
