@@ -4,7 +4,7 @@ import threading
 import time
 from pathlib import Path
 
-from bale_billing import BaleClient, BaleUnavailable, BaleWorker, object_or_empty
+from bale_billing import GET_UPDATES_READ_TIMEOUT, BaleClient, BaleUnavailable, BaleWorker, object_or_empty
 
 logger = logging.getLogger('guitarps.bale')
 
@@ -22,7 +22,7 @@ class ProductionBalePoller:
     def ready(self):
         last_success = self.last_success
         return (last_success is not None and not self.stop_event.is_set()
-                and self.thread.is_alive() and time.monotonic() - last_success < 12)
+                and self.thread.is_alive() and time.monotonic() - last_success < GET_UPDATES_READ_TIMEOUT + 5)
 
     def start(self):
         self.thread.start()
