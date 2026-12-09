@@ -15,6 +15,7 @@ USERNAME = re.compile(r"[A-Za-z0-9_]{3,32}")
 TEST_PROVIDER = 'WALLET-TEST-1111111111111111'  # Public value from docs.bale.ai.
 START = re.compile(r"/start (vips_[A-Za-z0-9_-]{32})")
 CHARGE = re.compile(r"[^\s\x00-\x1f\x7f]{1,128}")
+GET_UPDATES_READ_TIMEOUT = 30
 
 
 def test_checkout_enabled(db_file):
@@ -109,8 +110,10 @@ class BaleClient:
         self.base = f'https://tapi.bale.ai/bot{token}/'
 
     def call(self, method, **data):
+        # Bale's long-poll response can outlast the timeout for ordinary API calls.
+        read_timeout = GET_UPDATES_READ_TIMEOUT if method == 'getUpdates' else 4
         try:
-            response = requests.post(self.base + method, json=data, timeout=(3, 4), allow_redirects=False)
+            response = requests.post(self.base + method, json=data, timeout=(3, read_timeout), allow_redirects=False)
         except requests.RequestException as exc:
             raise BaleUnavailable(method, type(exc).__name__) from None
         try:
