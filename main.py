@@ -13,7 +13,7 @@ from threading import BoundedSemaphore
 from typing import Literal
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from fastapi import FastAPI, Depends, HTTPException, Request, Response, status
+from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +23,7 @@ from openai import OpenAI
 import jwt
 from dotenv import load_dotenv
 from contact_api import router as contact_router
+from admin_billing import has_active_vips, init_billing, list_billing, record_manual_payment
 
 
 load_dotenv()
@@ -68,6 +69,9 @@ OTP_GLOBAL_SEND_RULES = ((100, 900),)
 OTP_VERIFY_RULES = ((5, OTP_TTL),)
 PASSWORD_LOGIN_RULES = ((6, 900),)
 PASSWORD_GLOBAL_RULES = ((120, 60),)
+ADMIN_FAILURE_RULES = ((10, 900),)
+ADMIN_PAGE_SIZE = 25
+ADMIN_PRIVATE_HEADERS = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
 PROFILE_TTL = 15 * 60
 PROFILE_COOKIE = "__Host-guitarps-profile"
 PASSWORD_HASHER = PasswordHasher()
@@ -75,7 +79,8 @@ PASSWORD_SLOTS = BoundedSemaphore(2)
 # Verify an equivalent hash even when the account has no password.
 DUMMY_PASSWORD_HASH = PASSWORD_HASHER.hash(secrets.token_urlsafe(32))
 OTP_EVENT_RETENTION = max(window for rules in (
-    OTP_SEND_RULES, OTP_GLOBAL_SEND_RULES, OTP_VERIFY_RULES, PASSWORD_LOGIN_RULES, PASSWORD_GLOBAL_RULES
+    OTP_SEND_RULES, OTP_GLOBAL_SEND_RULES, OTP_VERIFY_RULES, PASSWORD_LOGIN_RULES,
+    PASSWORD_GLOBAL_RULES, ADMIN_FAILURE_RULES
 ) for _, window in rules)
 OTP_DIGIT_MAP = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
@@ -110,6 +115,9 @@ def init_db() -> None:
         columns = {row["name"] for row in cur.execute("PRAGMA table_info(users)")}
         if "used_analyses" not in columns:
             cur.execute("ALTER TABLE users ADD COLUMN used_analyses INTEGER NOT NULL DEFAULT 0")
+        if "free_used_analyses" not in columns:
+            cur.execute("ALTER TABLE users ADD COLUMN free_used_analyses INTEGER NOT NULL DEFAULT 0")
+            cur.execute("UPDATE users SET free_used_analyses = used_analyses")
         if "display_name" not in columns:
             cur.execute("ALTER TABLE users ADD COLUMN display_name TEXT")
         if "password_hash" not in columns:
@@ -162,6 +170,7 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS submitted_challenges_by_user
             ON submitted_challenges(user_id, id DESC)
         """)
+        init_billing(conn)
         conn.commit()
         logger.info("Database successfully initialized at %s", DB_FILE)
     finally:
@@ -226,6 +235,7 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     remaining_analyses: int
+    vips_active: bool
 
 
 security = HTTPBearer(auto_error=False)
@@ -290,12 +300,19 @@ def create_access_token(phone: str, session_version: int) -> str:
     return jwt.encode(payload, require_auth_secret(), algorithm=JWT_ALGORITHM)
 
 
-def signed_in(response: Response, phone: str, used: int, session_version: int) -> TokenOut:
+def analysis_quota(conn, user) -> dict:
+    return {
+        "remaining_analyses": max(0, MAX_FREE_ANALYSES - user["free_used_analyses"]),
+        "vips_active": has_active_vips(conn, user["id"], int(time.time())),
+    }
+
+
+def signed_in(response: Response, phone: str, session_version: int) -> TokenOut:
     response.headers["Cache-Control"] = "no-store"
-    return TokenOut(
-        access_token=create_access_token(phone, session_version),
-        remaining_analyses=max(0, MAX_FREE_ANALYSES - used),
-    )
+    with closing(get_db_connection()) as conn:
+        user = conn.execute("SELECT id, free_used_analyses FROM users WHERE phone = ?", (phone,)).fetchone()
+        quota = analysis_quota(conn, user)
+    return TokenOut(access_token=create_access_token(phone, session_version), **quota)
 
 
 @contextmanager
@@ -339,18 +356,36 @@ def get_current_user(
     return phone
 
 
-def verify_admin(credentials: HTTPBasicCredentials = Depends(security_basic)):
-    if not ADMIN_USERNAME.strip() or ADMIN_PASSWORD.strip() in {"", "یک"}:
+@app.middleware("http")
+async def protect_admin_responses(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path.rstrip('/')
+    if path == '/admin' or path.startswith('/api/admin/'):
+        response.headers.update(ADMIN_PRIVATE_HEADERS)
+    return response
+
+
+def verify_admin(request: Request, credentials: HTTPBasicCredentials = Depends(security_basic)):
+    # An unrelated origin must not be able to read admin data using cached browser credentials.
+    origin = request.headers.get('origin')
+    if (request.headers.get('sec-fetch-site', 'none') not in {'none', 'same-origin'}
+            or (origin is not None and origin != f'{request.url.scheme}://{request.url.netloc}')):
+        raise HTTPException(403, detail="این درخواست مجاز نیست")
+    if not ADMIN_USERNAME.strip() or len(ADMIN_PASSWORD.strip()) < 16:
         raise HTTPException(503, detail="دسترسی مدیریت تنظیم نشده است")
     correct_username = secrets.compare_digest(credentials.username.encode(), ADMIN_USERNAME.encode())
     correct_password = secrets.compare_digest(credentials.password.encode(), ADMIN_PASSWORD.encode())
-    if not (correct_username and correct_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="نام کاربری یا رمز عبور ادمین اشتباه است",
-            headers={"WWW-Authenticate": "Basic"},
-        )
-    return credentials.username
+    # Share the limit across workers and do not trust client-supplied IP headers.
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        reserve_otp_attempt(conn, "admin-failure", "*", time.time(), ADMIN_FAILURE_RULES)
+        if correct_username and correct_password:
+            conn.rollback()  # Successful navigation does not consume the attempt budget.
+            return credentials.username
+    raise HTTPException(
+        401, detail="نام کاربری یا رمز عبور ادمین اشتباه است",
+        headers={"WWW-Authenticate": "Basic realm=GuitarPS-admin"},
+    )
 
 
 @app.get("/")
@@ -360,20 +395,115 @@ def read_root():
     return {"status": "success", "message": "GuitarPS Backend is running smoothly!"}
 
 
-@app.get("/api/admin/users")
-def get_admin_users(admin: str = Depends(verify_admin)):
-    conn = get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT id, phone, used_analyses, created_at FROM users ORDER BY id DESC")
-        rows = [dict(row) for row in cur.fetchall()]
-    finally:
-        conn.close()
-    return {
-        "status": "success",
-        "total_users": len(rows),
-        "users": rows
-    }
+@app.get("/admin", include_in_schema=False)
+def admin_panel():
+    return FileResponse(os.path.join(_BASE_DIR, "admin.html"), headers={
+        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "Referrer-Policy": "no-referrer",
+    })
+
+
+@app.get("/api/admin/users", include_in_schema=False)
+def get_admin_users(admin: str = Depends(verify_admin),
+                    before: int | None = Query(None, ge=1, le=2**63 - 1)):
+    with closing(get_db_connection()) as conn:
+        conn.execute("BEGIN")
+        stats = conn.execute(
+            "SELECT COUNT(*) AS total_users, COALESCE(SUM(used_analyses), 0) "
+            "AS total_analyses FROM users WHERE password_hash IS NOT NULL"
+        ).fetchone()
+        rows = conn.execute(
+            """SELECT id, display_name, '•••••••' || substr(phone, -4) AS phone,
+                      used_analyses, created_at
+               FROM users WHERE password_hash IS NOT NULL AND id < ?
+               ORDER BY id DESC LIMIT ?""",
+            (before if before is not None else 2**63 - 1, ADMIN_PAGE_SIZE + 1),
+        ).fetchall()
+    page = rows[:ADMIN_PAGE_SIZE]
+    return {"status": "success", **dict(stats), "users": [dict(row) for row in page],
+            "next_before": page[-1]["id"] if len(rows) > ADMIN_PAGE_SIZE else None}
+
+
+class BillingReason(BaseModel):
+    reason: str = Field(min_length=3, max_length=240)
+
+
+class ManualPayment(BaseModel):
+    amount_rials: int = Field(strict=True, ge=1, le=2**53 - 1)
+    reference: str = Field(min_length=1, max_length=64)
+
+
+class SubscriptionGrant(BillingReason):
+    user_id: int = Field(ge=1, le=2**63 - 1)
+    days: int = Field(default=30, ge=1, le=365)
+    manual_payment: ManualPayment | None = None
+
+
+def billing_change(request: Request, payload: BillingReason) -> str:
+    if request.headers.get('x-admin-action') != '1':
+        raise HTTPException(403, detail='درخواست تغییر مجاز نیست.')
+    reason = payload.reason.strip()
+    if len(reason) < 3:
+        raise HTTPException(422, detail='دلیل تغییر را وارد کن.')
+    return reason
+
+
+@app.get('/api/admin/billing/{section}', include_in_schema=False)
+def get_billing(section: Literal['payments', 'subscriptions', 'audit'],
+                admin: str = Depends(verify_admin), before: int | None = Query(None, ge=1, le=2**63 - 1),
+                state: Literal['pending', 'verified', 'failed', 'refunded', 'active', 'expired', 'revoked'] | None = None):
+    with closing(get_db_connection()) as conn:
+        return list_billing(conn, section, before, state, ADMIN_PAGE_SIZE, int(time.time()))
+
+
+@app.post('/api/admin/billing/subscriptions', include_in_schema=False, status_code=201)
+def grant_subscription(request: Request, payload: SubscriptionGrant, admin: str = Depends(verify_admin)):
+    reason = billing_change(request, payload)
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        now = int(time.time())
+        if not conn.execute('SELECT 1 FROM users WHERE id = ? AND password_hash IS NOT NULL',
+                            (payload.user_id,)).fetchone():
+            raise HTTPException(404, detail='حساب تکمیل‌شده پیدا نشد.')
+        if conn.execute('''SELECT 1 FROM billing_subscriptions
+                           WHERE user_id = ? AND ends_at > ? AND revoked_at IS NULL''',
+                        (payload.user_id, now)).fetchone():
+            raise HTTPException(409, detail='این حساب از قبل اشتراک فعال دارد.')
+        payment_id = None
+        if payment := payload.manual_payment:
+            reference = payment.reference.strip().translate(OTP_DIGIT_MAP)
+            if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]*', reference):
+                raise HTTPException(422, detail='شمارهٔ پیگیری باید فقط شامل حروف انگلیسی، عدد یا خط تیره باشد.')
+            payment_id = record_manual_payment(conn, payload.user_id, payment.amount_rials,
+                                               reference.upper(), datetime.fromtimestamp(now, timezone.utc).isoformat())
+            if payment_id is None:
+                raise HTTPException(409, detail='این شمارهٔ پیگیری قبلاً برای یک واریز دستی ثبت شده است.')
+        sub_id = conn.execute('''INSERT INTO billing_subscriptions (user_id, payment_id, plan, started_at, ends_at)
+                                 VALUES (?, ?, 'vips', ?, ?)''',
+                              (payload.user_id, payment_id, now, now + payload.days * 86400)).lastrowid
+        conn.execute('''INSERT INTO billing_audit (subscription_id, actor, action, reason, occurred_at)
+                        VALUES (?, ?, 'grant', ?, ?)''', (sub_id, admin, reason, now))
+    return {'id': sub_id, 'payment_id': payment_id}
+
+
+@app.post('/api/admin/billing/subscriptions/{sub_id}/revoke', include_in_schema=False)
+def revoke_subscription(sub_id: int, request: Request, payload: BillingReason, admin: str = Depends(verify_admin)):
+    reason = billing_change(request, payload)
+    if not 1 <= sub_id <= 2**63 - 1:
+        raise HTTPException(422, detail='شناسهٔ اشتراک معتبر نیست.')
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        now = int(time.time())
+        sub = conn.execute('SELECT revoked_at, ends_at FROM billing_subscriptions WHERE id = ?', (sub_id,)).fetchone()
+        if sub is None:
+            raise HTTPException(404, detail='اشتراک پیدا نشد.')
+        if sub['revoked_at'] is not None or sub['ends_at'] <= now:
+            raise HTTPException(409, detail='این اشتراک فعال نیست.')
+        conn.execute('UPDATE billing_subscriptions SET revoked_at = ? WHERE id = ?', (now, sub_id))
+        conn.execute('''INSERT INTO billing_audit (subscription_id, actor, action, reason, occurred_at)
+                        VALUES (?, ?, 'revoke', ?, ?)''', (sub_id, admin, reason, now))
+    return {'id': sub_id}
 
 
 @app.post("/api/auth/otp/request")
@@ -509,7 +639,7 @@ def get_profile_ticket(request: Request) -> str:
 
 def read_profile_ticket(conn, digest):
     row = conn.execute(
-        """SELECT u.phone, u.display_name, u.used_analyses, u.session_version
+        """SELECT u.phone, u.display_name, u.session_version
            FROM profile_tickets t JOIN users u ON u.phone = t.phone
            WHERE t.digest = ? AND t.expires_at > ?""",
         (digest, time.time()),
@@ -555,7 +685,7 @@ def set_profile_password(
         )
         conn.execute("DELETE FROM profile_tickets WHERE digest = ?", (digest,))
     response.delete_cookie(PROFILE_COOKIE, secure=True, httponly=True, samesite="strict", path="/")
-    return signed_in(response, row["phone"], row["used_analyses"], version)
+    return signed_in(response, row["phone"], version)
 
 
 @app.post("/api/auth/password/login", response_model=TokenOut)
@@ -569,7 +699,7 @@ def password_login(payload: PasswordLoginIn, response: Response):
             reserve_otp_attempt(conn, "password-login", subject, now, PASSWORD_LOGIN_RULES)
             reserve_otp_attempt(conn, "password-login", "*", now, PASSWORD_GLOBAL_RULES)
             row = conn.execute(
-                "SELECT password_hash, used_analyses, session_version FROM users WHERE phone = ?", (phone,)
+                "SELECT password_hash, session_version FROM users WHERE phone = ?", (phone,)
             ).fetchone()
         password_hash = row["password_hash"] if row else None
         try:
@@ -578,18 +708,20 @@ def password_login(payload: PasswordLoginIn, response: Response):
             valid = False
     if not valid or not password_hash:
         raise HTTPException(401, detail="شماره موبایل یا رمز عبور درست نیست.")
-    return signed_in(response, phone, row["used_analyses"], row["session_version"])
+    return signed_in(response, phone, row["session_version"])
 
 
 @app.get("/api/auth/me")
 def get_account(phone: str = Depends(get_current_user)):
     conn = get_db_connection()
     try:
+        conn.execute("BEGIN")
         user = conn.execute(
-            "SELECT id, display_name, used_analyses FROM users WHERE phone = ?", (phone,)
+            "SELECT id, display_name, free_used_analyses FROM users WHERE phone = ?", (phone,)
         ).fetchone()
         if user is None:
             raise HTTPException(status_code=401, detail="حساب کاربری یافت نشد")
+        quota = analysis_quota(conn, user)
         challenges = conn.execute(
             """SELECT challenge_text FROM submitted_challenges
                WHERE user_id = ? ORDER BY id DESC LIMIT 50""",
@@ -601,7 +733,7 @@ def get_account(phone: str = Depends(get_current_user)):
         {
             "name": user["display_name"],
             "phone": phone,
-            "remaining_analyses": max(0, MAX_FREE_ANALYSES - user["used_analyses"]),
+            **quota,
             "recent_challenges": [row["challenge_text"] for row in challenges],
         },
         headers={"Cache-Control": "no-store"},
@@ -614,31 +746,18 @@ def analyze_problem(payload: AnalyzeIn, phone: str = Depends(get_current_user)):
     if len(challenge_text) < 5:
         raise HTTPException(status_code=422, detail="متن چالش باید حداقل ۵ نویسه باشد")
 
-    conn = get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT id, used_analyses FROM users WHERE phone = ?", (phone,))
-        row = cur.fetchone()
+    with closing(get_db_connection()) as conn, conn:
+        # Decide entitlement and reserve a free use atomically across workers.
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT id, free_used_analyses FROM users WHERE phone = ?", (phone,)).fetchone()
         if row is None:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="کاربر در سیستم یافت نشد",
-            )
-        used = row["used_analyses"]
-        if used >= MAX_FREE_ANALYSES:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="سهمیه ۳ تحلیل رایگان شما به پایان رسیده است",
-            )
-        cur.execute(
-            "INSERT INTO submitted_challenges (user_id, challenge_text) VALUES (?, ?)",
-            (row["id"], challenge_text),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-    client = get_ai_client()
+            raise HTTPException(403, detail="کاربر در سیستم یافت نشد")
+        user_id = row["id"]
+        free_use = not has_active_vips(conn, user_id, int(time.time()))
+        if free_use:
+            if row["free_used_analyses"] >= MAX_FREE_ANALYSES:
+                raise HTTPException(403, detail="سهمیه ۳ تحلیل رایگان شما به پایان رسیده است")
+            conn.execute("UPDATE users SET free_used_analyses = free_used_analyses + 1 WHERE id = ?", (user_id,))
     context = []
     if payload.level:
         context.append(f"سطح نوازندگی: {payload.level}")
@@ -655,6 +774,7 @@ def analyze_problem(payload: AnalyzeIn, phone: str = Depends(get_current_user)):
     )
 
     try:
+        client = get_ai_client()
         completion = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
@@ -665,31 +785,25 @@ def analyze_problem(payload: AnalyzeIn, phone: str = Depends(get_current_user)):
             max_tokens=900,
         )
         answer = completion.choices[0].message.content
-    except Exception:
+        if not answer or not answer.strip():
+            raise ValueError("Empty analysis response")
+    except Exception as exc:
+        if free_use:
+            with closing(get_db_connection()) as conn, conn:
+                conn.execute("UPDATE users SET free_used_analyses = free_used_analyses - 1 WHERE id = ?", (user_id,))
+        if isinstance(exc, HTTPException):
+            raise
         logger.exception("AI analysis request failed")
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="خطا در ارتباط با هوش مصنوعی AvalAI. لطفا مجدد تلاش کنید",
-        )
+        raise HTTPException(502, detail="خطا در ارتباط با هوش مصنوعی AvalAI. لطفا مجدد تلاش کنید") from exc
 
-    conn = get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            "UPDATE users SET used_analyses = used_analyses + 1 WHERE phone = ?",
-            (phone,),
-        )
-        cur.execute("SELECT used_analyses FROM users WHERE phone = ?", (phone,))
-        used = cur.fetchone()["used_analyses"]
-        conn.commit()
-    finally:
-        conn.close()
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute("UPDATE users SET used_analyses = used_analyses + 1 WHERE id = ?", (user_id,))
+        conn.execute("INSERT INTO submitted_challenges (user_id, challenge_text) VALUES (?, ?)",
+                     (user_id, challenge_text))
+        user = conn.execute("SELECT id, free_used_analyses FROM users WHERE id = ?", (user_id,)).fetchone()
+        quota = analysis_quota(conn, user)
 
-    return {
-        "status": "success",
-        "analysis": answer,
-        "remaining_analyses": max(0, MAX_FREE_ANALYSES - used),
-    }
+    return {"status": "success", "analysis": answer, **quota}
 
 # ---------------------------------------------------------------
 # سرو کردن فرانت استاتیک (HTML + CSS + JS)

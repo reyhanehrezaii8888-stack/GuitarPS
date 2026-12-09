@@ -85,7 +85,7 @@ class AuthTest(unittest.TestCase):
         logged_in = self.login(phone="۰۹۰۰۰۰۰۰۰۰۰")
         self.assertEqual(logged_in.status_code, 200)
         self.assertEqual(self.me(logged_in.json()["access_token"]).json(), {
-            "name": "ریحانه", "phone": PHONE, "remaining_analyses": 3, "recent_challenges": [],
+            "name": "ریحانه", "phone": PHONE, "remaining_analyses": 3, "vips_active": False, "recent_challenges": [],
         })
         with closing(main.get_db_connection()) as conn:
             stored = conn.execute("SELECT password_hash FROM users").fetchone()[0]
@@ -98,7 +98,7 @@ class AuthTest(unittest.TestCase):
     def test_recovery_preserves_account_and_invalidates_old_sessions(self):
         old_token = self.create_account()
         with closing(main.get_db_connection()) as conn, conn:
-            conn.execute("UPDATE users SET used_analyses = 1 WHERE phone = ?", (PHONE,))
+            conn.execute("UPDATE users SET used_analyses = 1, free_used_analyses = 1 WHERE phone = ?", (PHONE,))
             conn.execute("INSERT INTO submitted_challenges (user_id, challenge_text) SELECT id, ? FROM users WHERE phone = ?", ("چالش آزمایشی", PHONE))
         self.now += 61
         self.assertEqual(self.request_code("reset").status_code, 200)
@@ -111,7 +111,8 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(self.login().status_code, 401)
         self.assertEqual(self.login(NEW_PASSWORD).status_code, 200)
         self.assertEqual(self.me(new_token).json(), {
-            "name": "ریحانه", "phone": PHONE, "remaining_analyses": 2, "recent_challenges": ["چالش آزمایشی"],
+            "name": "ریحانه", "phone": PHONE, "remaining_analyses": 2, "vips_active": False,
+            "recent_challenges": ["چالش آزمایشی"],
         })
         self.ai.assert_not_called()
 
