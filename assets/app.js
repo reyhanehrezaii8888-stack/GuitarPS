@@ -491,7 +491,8 @@ function createAuthDialog() {
       <div data-auth-field="password">
         <label for="auth-password">رمز عبور</label>
         <input id="auth-password" name="password" type="password" maxlength="128" dir="ltr">
-        <small id="auth-password-hint" hidden>رمز باید دست‌کم ۱۵ نویسه داشته باشد.</small>
+        <small id="auth-password-hint" hidden>رمز باید دست‌کم ۸ نویسه داشته باشد.</small>
+
       </div>
       <div data-auth-field="confirm">
         <label for="auth-confirm">تکرار رمز عبور</label>
@@ -605,7 +606,7 @@ function createAuthDialog() {
     if (step === 'code' && !/^\d{5}$/.test(code)) return fail('code', 'کد پیامکی باید پنج رقم باشد.');
     if (step === 'profile') {
       if (needsName && !/\p{L}/u.test(name)) return fail('name', 'نامت را وارد کن.');
-      if (Array.from(password).length < 15 || !password.trim()) return fail('password', 'رمزی با دست‌کم ۱۵ نویسه وارد کن که فقط فاصله نباشد.');
+      if (Array.from(password).length < 8 || !password.trim()) return fail('password', 'رمزی با دست‌کم ۸ نویسه وارد کن که فقط فاصله نباشد.');
       if (password !== fields.confirm.value) return fail('confirm', 'رمز عبور و تکرارش یکسان نیستند.');
     }
 
