@@ -10,7 +10,10 @@ from urllib.parse import parse_qs, urlparse
 from fastapi.testclient import TestClient
 
 import main
-from bale_billing import AMOUNT_RIALS, DURATION, ORDER_TTL, BaleUnavailable, BaleWorker, production_checkout_config
+from bale_billing import (
+    AMOUNT_RIALS, DURATION, GET_UPDATES_READ_TIMEOUT, ORDER_TTL,
+    BaleClient, BaleUnavailable, BaleWorker, production_checkout_config,
+)
 from bale_production import ProductionBalePoller
 from bale_worker import TEST_PROVIDER, transaction
 
@@ -49,6 +52,17 @@ class BaleProductionTest(unittest.TestCase):
                 with patch.dict(os.environ, changed):
                     self.assertIsNone(production_checkout_config(db))
 
+    @patch('bale_billing.requests.post')
+    def test_only_get_updates_receives_longer_read_timeout(self, post):
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'ok': True, 'result': []}
+        client = BaleClient('mock-bot-token')
+        client.call('getUpdates', timeout=1)
+        self.assertEqual(post.call_args.kwargs['timeout'], (3, GET_UPDATES_READ_TIMEOUT))
+        self.assertEqual(post.call_args.kwargs['json'], {'timeout': 1})
+        client.call('getMe')
+        self.assertEqual(post.call_args.kwargs['timeout'], (3, 4))
+
     def test_poller_checks_identity_and_fails_closed_when_stale(self):
         poller = ProductionBalePoller('/data/guitarps.db', Mock(),
                                       ('GuitarPSbot', 'mock-bot-token', 'mock-wallet-provider'))
@@ -61,7 +75,9 @@ class BaleProductionTest(unittest.TestCase):
         with patch.object(poller.thread, 'is_alive', return_value=True):
             poller.last_success = time.monotonic()
             self.assertTrue(poller.ready())
-            poller.last_success -= 13
+            poller.last_success -= GET_UPDATES_READ_TIMEOUT
+            self.assertTrue(poller.ready())
+            poller.last_success -= 6
             self.assertFalse(poller.ready())
 
 
