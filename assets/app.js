@@ -80,7 +80,9 @@ function initAccount() {
         empty.hidden = !list.hidden;
       }
       const name = typeof data.name === 'string' ? data.name : '';
-      $('#account-quota').textContent = data.remaining_analyses.toLocaleString('fa-IR');
+      const quotaLabel = $('#account-quota-label');
+      quotaLabel.textContent = data.vips_active ? 'اشتراک فعال ViPS' : 'تحلیل رایگان باقی‌مانده';
+      $('#account-quota').textContent = data.vips_active ? 'تحلیل نامحدود' : data.remaining_analyses.toLocaleString('fa-IR');
       status.textContent = name ? `${name}، خوش اومدی!` : 'خوش اومدی! وارد حساب GuitarPS شدی.';
       content.hidden = false;
     } catch {
@@ -226,6 +228,32 @@ function initAnalyze() {
     result.textContent = message;
   };
 
+  const quota = $('#analysis .quota b');
+  let quotaRequest = 0;
+  const showQuota = (data) => {
+    if (quota && Number.isInteger(data.remaining_analyses)) {
+      quota.textContent = data.vips_active ? 'تحلیل نامحدود با ViPS' : `${data.remaining_analyses.toLocaleString('fa-IR')} تحلیل رایگان`;
+    }
+  };
+  const refreshQuota = async () => {
+    if (!quota) return;
+    const request = ++quotaRequest;
+    quota.textContent = '—';
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token) return;
+      const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (request === quotaRequest && token === localStorage.getItem(TOKEN_KEY)) showQuota(data);
+    } catch {
+      // Quota display is optional; the server always enforces access.
+    }
+  };
+  window.addEventListener('guitarps:sign-in', refreshQuota);
+  window.addEventListener('pageshow', (event) => { if (event.persisted) refreshQuota(); });
+  void refreshQuota();
+
   btn.addEventListener('click', async () => {
     if (btn.disabled) return;
 
@@ -253,6 +281,7 @@ function initAnalyze() {
     }
 
     btn.disabled = true;
+    quotaRequest += 1;
     showResult('در حال تحلیل چالش…');
     const closeWaiting = showAnalysisWaitingScreen();
     let needsLogin = false;
@@ -272,12 +301,14 @@ function initAnalyze() {
         syncAccountNav();
         showResult('دوباره وارد حساب شو و بعد دکمهٔ تحلیل را بزن.');
         needsLogin = true;
+        if (quota) quota.textContent = '—';
         return;
       }
 
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (response.status === 403) void refreshQuota();
         showResult(response.status < 500 && typeof data.detail === 'string'
           ? data.detail : 'تحلیل انجام نشد. لطفاً دوباره تلاش کن.');
         return;
@@ -286,10 +317,8 @@ function initAnalyze() {
       showResult(typeof data.analysis === 'string' && data.analysis.trim()
         ? data.analysis : 'پاسخ تحلیل دریافت نشد.');
 
-      const quota = $('#analysis .quota b');
-      if (quota && Number.isInteger(data.remaining_analyses)) {
-        quota.textContent = `${data.remaining_analyses.toLocaleString('fa-IR')} تحلیل رایگان`;
-      }
+      quotaRequest += 1;
+      showQuota(data);
     } catch {
       showResult('ارتباط با سرویس برقرار نشد. لطفاً دوباره تلاش کن.');
     } finally {

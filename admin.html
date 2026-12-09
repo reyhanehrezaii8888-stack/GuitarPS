@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مدیریت GuitarPS</title>
+  <link rel="stylesheet" href="/assets/admin.css">
+  <script src="/assets/admin.js" defer></script>
+  <script src="/assets/admin-billing.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><p class="brand" dir="ltr">GuitarPS</p><h1>پنل مدیریت</h1></header>
+    <form id="login" aria-label="ورود مدیریت">
+      <p>با نام کاربری و رمز مدیر وارد شو. حساب عادی سایت به این پنل دسترسی ندارد.</p>
+      <label for="username">نام کاربری مدیر</label>
+      <input id="username" dir="ltr" autocomplete="username" required maxlength="128">
+      <label for="password">رمز مدیر</label>
+      <input id="password" type="password" dir="ltr" autocomplete="current-password" required maxlength="256">
+      <button id="sign-in" type="submit">ورود به پنل</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="dashboard" aria-labelledby="dashboard-title" hidden>
+      <div class="toolbar"><h2 id="dashboard-title" tabindex="-1">نمای کلی</h2><button id="logout" type="button" class="secondary">خروج از پنل</button></div>
+      <dl class="stats">
+        <div><dt>ثبت‌نام‌های تکمیل‌شده</dt><dd id="total-users"></dd></div>
+        <div><dt>تحلیل‌های مصرف‌شده</dt><dd id="total-analyses"></dd></div>
+      </dl>
+      <nav class="toolbar tabs" aria-label="بخش‌های مدیریت">
+        <button type="button" class="secondary" data-view="users" aria-pressed="true">کاربران</button>
+        <button type="button" class="secondary" data-view="payments" aria-pressed="false">پرداخت‌ها</button>
+        <button type="button" class="secondary" data-view="subscriptions" aria-pressed="false">اشتراک‌ها</button>
+        <button type="button" class="secondary" data-view="audit" aria-pressed="false">گزارش اقدامات</button>
+      </nav>
+      <section id="user-panel" class="box" aria-labelledby="users-title">
+        <h2 id="users-title">کاربران</h2>
+        <p id="empty" hidden>هنوز کسی ثبت‌نامش را تکمیل نکرده است.</p>
+        <div id="results" class="scroll" tabindex="0" role="region" aria-labelledby="users-title" hidden>
+          <table>
+            <thead><tr><th scope="col">شناسه</th><th scope="col">نام</th><th scope="col">شمارهٔ ماسک‌شده</th><th scope="col">تحلیل مصرف‌شده</th><th scope="col">تاریخ عضویت</th></tr></thead>
+            <tbody id="users"></tbody>
+          </table>
+        </div>
+        <nav id="pages" aria-label="صفحه‌بندی کاربران" hidden>
+          <button id="previous" type="button" class="secondary">صفحهٔ قبل</button>
+          <span id="page-number"></span>
+          <button id="next" type="button" class="secondary">صفحهٔ بعد</button>
+        </nav>
+      </section>
+      <section id="billing-panel" class="box" aria-labelledby="billing-title" hidden>
+        <h2 id="billing-title"></h2>
+        <p id="billing-note"></p>
+        <form id="grant-subscription" hidden>
+          <h3>ثبت اشتراک دستی ViPS</h3>
+          <label for="grant-user">شناسهٔ کاربر (از فهرست کاربران)</label>
+          <input id="grant-user" type="number" min="1" max="9007199254740991" required>
+          <label for="grant-days">مدت (روز)</label>
+          <input id="grant-days" type="number" min="1" max="365" value="30" required>
+          <label for="grant-reason">دلیل ثبت</label>
+          <input id="grant-reason" minlength="3" maxlength="240" required>
+          <fieldset>
+            <legend>واریز دستی (اختیاری)</legend>
+            <label><input id="grant-paid" type="checkbox"> واریز را در حساب بانکی بررسی و تأیید کرده‌ام</label>
+            <div id="grant-payment" hidden>
+              <label for="grant-amount">مبلغ واریز (ریال)</label>
+              <input id="grant-amount" type="number" min="1" max="9007199254740991" disabled required>
+              <label for="grant-reference">شمارهٔ پیگیری بانکی</label>
+              <input id="grant-reference" dir="ltr" maxlength="64" disabled required>
+            </div>
+          </fieldset>
+          <button id="grant-submit" type="submit">ثبت اشتراک</button>
+        </form>
+        <form id="revoke-subscription" hidden>
+          <h3 id="revoke-title"></h3>
+          <label for="revoke-reason">دلیل لغو</label>
+          <input id="revoke-reason" minlength="3" maxlength="240" required>
+          <button id="revoke-submit" type="submit">تأیید لغو اشتراک</button>
+          <button id="revoke-cancel" type="button" class="secondary">انصراف</button>
+        </form>
+        <div id="billing-filter" hidden><label for="billing-state">وضعیت</label><select id="billing-state"></select></div>
+        <p id="billing-status" role="status" aria-live="polite"></p>
+        <div id="billing-results" class="scroll" role="region" tabindex="0" aria-labelledby="billing-title" hidden>
+          <table><thead><tr id="billing-columns"></tr></thead><tbody id="billing-items"></tbody></table>
+        </div>
+        <nav id="billing-pages" aria-label="صفحه‌بندی" hidden>
+          <button id="billing-prev" type="button" class="secondary">صفحهٔ قبل</button>
+          <span id="billing-page"></span>
+          <button id="billing-next" type="button" class="secondary">صفحهٔ بعد</button>
+        </nav>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
