@@ -68,7 +68,11 @@ class ProductionBalePoller:
                     except Exception as exc:
                         # No raw exception/URL or configuration values in production logs.
                         if not logged or self.last_success is not None:
-                            logger.warning('Bale poller interrupted (%s); retrying.', type(exc).__name__)
+                            if isinstance(exc, BaleUnavailable):
+                                logger.warning('Bale API %s failed: reason=%s http=%s api_code=%s; retrying.',
+                                               exc.method, exc.reason, exc.http_status, exc.api_code)
+                            else:
+                                logger.warning('Bale poller interrupted (%s); retrying.', type(exc).__name__)
                             logged = True
                         self.last_success = None
                         self.stop_event.wait(3 if isinstance(exc, BaleUnavailable) else 5)
