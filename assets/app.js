@@ -79,8 +79,9 @@ function initAccount() {
         list.hidden = data.recent_challenges.length === 0;
         empty.hidden = !list.hidden;
       }
+      const name = typeof data.name === 'string' ? data.name : '';
       $('#account-quota').textContent = data.remaining_analyses.toLocaleString('fa-IR');
-      status.textContent = 'خوش اومدی! وارد حساب GuitarPS شدی.';
+      status.textContent = name ? `${name}، خوش اومدی!` : 'خوش اومدی! وارد حساب GuitarPS شدی.';
       content.hidden = false;
     } catch {
       if (requestId !== latestLoad) return;
@@ -90,6 +91,11 @@ function initAccount() {
   };
 
   retry.addEventListener('click', load);
+  login.addEventListener('click', (event) => {
+    event.preventDefault();
+    openAuth();
+  });
+  window.addEventListener('guitarps:sign-in', load);
   $('#account-logout').addEventListener('click', () => {
     latestLoad += 1;
     localStorage.removeItem(TOKEN_KEY);
@@ -106,20 +112,11 @@ function initAccount() {
 }
 
 /* ---------- مودال ورود / ثبت‌نام ---------- */
-function openAuth() {
-  const modal = $('#auth-modal');
-  if (!modal) return;
-  modal.classList.add('show');
-  document.body.style.overflow = 'hidden';
-  const phone = $('#phone');
-  if (phone) setTimeout(() => phone.focus(), 80);
-}
-
-function closeAuth() {
-  const modal = $('#auth-modal');
-  if (!modal) return;
-  modal.classList.remove('show');
-  document.body.style.overflow = '';
+let authDialog;
+function openAuth(mode = 'login') {
+  closeMenu();
+  authDialog ??= createAuthDialog();
+  authDialog.open(mode);
 }
 
 /* ---------- توست ---------- */
@@ -153,28 +150,17 @@ document.addEventListener('DOMContentLoaded', () => {
   /* بستن منو بعد از کلیک روی لینک */
   $$('.links a').forEach((a) => a.addEventListener('click', closeMenu));
 
-  /* بستن مودال با کلیک بیرون و کلید Esc */
-  const modal = $('#auth-modal');
-  if (modal) {
-    modal.addEventListener('click', (e) => {
-      if (e.target.id === 'auth-modal') closeAuth();
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAuth();
-  });
-
   initAnalyze();
-  initOtp();
   syncAccountNav();
   window.addEventListener('pageshow', syncAccountNav);
   window.addEventListener('storage', (event) => {
     if (event.key === TOKEN_KEY || event.key === null) syncAccountNav();
   });
   initAccount();
-  if (window.location.hash === '#login' && $('#auth-modal')) {
+  const authHash = window.location.hash;
+  if (authHash === '#login' || authHash === '#sms') {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    openAuth();
+    openAuth(authHash === '#sms' ? 'register' : 'login');
   }
   initContactForm();
   markActiveNav();
@@ -190,17 +176,21 @@ function initAnalyze() {
 
   const path = window.location.pathname;
 
+  const saveDraft = () => {
+    try {
+      sessionStorage.setItem(ANALYSIS_TRANSFER_KEY, JSON.stringify({
+        challenge: challenge.value,
+        level: level.value,
+        guitar: guitar.value,
+      }));
+    } catch {
+      // خطای ذخیرهٔ موقت نباید جلوی ورود یا جابه‌جایی بین صفحات را بگیرد.
+    }
+  };
+
   if (path === '/' || path === '/index.html') {
     btn.addEventListener('click', () => {
-      try {
-        sessionStorage.setItem(ANALYSIS_TRANSFER_KEY, JSON.stringify({
-          challenge: challenge.value,
-          level: level.value,
-          guitar: guitar.value,
-        }));
-      } catch {
-        // اگر ذخیرهٔ موقت ممکن نبود، باز هم به صفحهٔ تحلیل برو.
-      }
+      saveDraft();
       window.location.assign('/analysis.html');
     });
     return;
@@ -429,94 +419,232 @@ function showAnalysisWaitingScreen() {
 }
 
 
-/* ---------- جریان OTP ---------- */
+/* ---------- ورود با رمز، ثبت‌نام و بازیابی با پیامک ---------- */
 function normalizeOtpDigits(value) {
   return value.trim().replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
 }
 
-function initOtp() {
-  const requestBtn = $('#request-otp');
-  const verifyBtn = $('#verify-otp');
-  const backBtn = $('#back-phone');
-
-  if (requestBtn) {
-    requestBtn.addEventListener('click', async () => {
-      const phone = normalizeOtpDigits($('#phone').value);
-      const msg = $('#phone-msg');
-      if (!/^09\d{9}$/.test(phone)) {
-        msg.textContent = 'شماره موبایل معتبر وارد کن.';
-        return;
-      }
-      msg.textContent = 'در حال ارسال کد…';
-      try {
-        const r = await fetch('/api/auth/otp/request', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone }),
-        });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.detail || d.message || 'ارسال کد ناموفق بود.');
-        $('#step-phone').classList.remove('active');
-        $('#step-otp').classList.add('active');
-        $('#auth-desc').textContent = 'کد تایید ارسال‌شده به ' + phone + ' را وارد کن.';
-        $('#otp').focus();
-      } catch (e) {
-        msg.textContent =
-          e.message === 'Failed to fetch'
-            ? 'اتصال به سرویس احراز هویت برقرار نشد؛ مطمئن شو API در دسترس است.'
-            : e.message;
-      }
+async function postAuth(path, payload) {
+  let response;
+  try {
+    response = await fetch(`/api/auth/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(20000) : undefined,
+      body: JSON.stringify(payload),
     });
+  } catch {
+    throw new Error('ارتباط با سرویس ورود برقرار نشد. دوباره تلاش کن.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const message = typeof data?.detail === 'string' ? data.detail : 'درخواست انجام نشد. دوباره تلاش کن.';
+    throw Object.assign(new Error(message), { status: response.status });
+  }
+  return data;
+}
+
+function completeSignIn(data) {
+  if (typeof data.access_token !== 'string' || !data.access_token) {
+    throw new Error('اطلاعات ورود دریافت نشد. دوباره تلاش کن.');
+  }
+  try {
+    localStorage.setItem(TOKEN_KEY, data.access_token);
+  } catch {
+    throw new Error('مرورگر اجازهٔ ذخیرهٔ ورود را نمی‌دهد. تنظیمات مرورگر را بررسی کن و دوباره وارد شو.');
+  }
+  syncAccountNav();
+  window.dispatchEvent(new Event('guitarps:sign-in'));
+  toast('وارد حساب شدی.');
+  const result = $('#form-result');
+  if (window.location.pathname === '/analysis.html' && result && $('#challenge')?.value.trim()) {
+    result.style.display = 'block';
+    result.textContent = 'وارد شدی. برای شروع، دکمهٔ «تحلیل رایگان چالش» را بزن.';
+  }
+}
+
+function createAuthDialog() {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'auth-modal';
+  dialog.className = 'auth-dialog';
+  dialog.setAttribute('aria-labelledby', 'auth-title');
+  dialog.setAttribute('aria-describedby', 'auth-desc');
+  dialog.innerHTML = `
+    <button class="auth-close" type="button" aria-label="بستن">×</button>
+    <h2 id="auth-title"></h2>
+    <p id="auth-desc"></p>
+    <form class="auth-form" method="post" novalidate>
+      <div data-auth-field="phone">
+        <label for="auth-phone">شماره موبایل</label>
+        <input id="auth-phone" name="username" type="tel" inputmode="tel" autocomplete="username" placeholder="09xxxxxxxxx" maxlength="15" dir="ltr">
+      </div>
+      <div data-auth-field="code">
+        <label for="auth-code">کد پیامکی</label>
+        <input id="auth-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="5" dir="ltr">
+      </div>
+      <div data-auth-field="name">
+        <label for="auth-name">نام</label>
+        <input id="auth-name" name="name" type="text" autocomplete="name" maxlength="80">
+      </div>
+      <div data-auth-field="password">
+        <label for="auth-password">رمز عبور</label>
+        <input id="auth-password" name="password" type="password" maxlength="128" dir="ltr">
+        <small id="auth-password-hint" hidden>رمز باید دست‌کم ۱۵ نویسه داشته باشد.</small>
+      </div>
+      <div data-auth-field="confirm">
+        <label for="auth-confirm">تکرار رمز عبور</label>
+        <input id="auth-confirm" type="password" autocomplete="new-password" maxlength="128" dir="ltr">
+      </div>
+      <p class="auth-msg" role="status"></p>
+      <button class="primary" type="submit"></button>
+      <div class="auth-actions">
+        <button type="button" data-auth-action="register">ساخت حساب</button>
+        <button type="button" data-auth-action="reset">رمزم را فراموش کردم</button>
+        <button type="button" data-auth-action="login">برگشت به ورود</button>
+        <button type="button" data-auth-action="edit">تغییر شماره یا گرفتن کد تازه</button>
+      </div>
+    </form>`;
+
+  const form = $('form', dialog);
+  const title = $('#auth-title', dialog);
+  const desc = $('#auth-desc', dialog);
+  const msg = $('.auth-msg', dialog);
+  const submit = $('[type=submit]', dialog);
+  const fields = Object.fromEntries($$('[data-auth-field]', dialog).map((row) => [row.dataset.authField, $('input', row)]));
+  const actions = $$('[data-auth-action]', dialog);
+  let mode = 'login';
+  let step = 'login';
+  let sentPhone = '';
+  let needsName = false;
+  let busy = false;
+  let revision = 0;
+
+  function setBusy(value) {
+    busy = value;
+    submit.disabled = value;
+    for (const action of actions) action.disabled = value;
   }
 
-  if (verifyBtn) {
-    verifyBtn.addEventListener('click', async () => {
-      const phone = normalizeOtpDigits($('#phone').value);
-      const otp = normalizeOtpDigits($('#otp').value);
-      const msg = $('#otp-msg');
-      if (!otp) {
-        msg.textContent = 'کد پیامکی را وارد کن.';
-        return;
-      }
-      msg.textContent = 'در حال بررسی کد…';
-      try {
-        const r = await fetch('/api/auth/otp/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, code: otp }),
-        });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.detail || d.message || 'کد تایید معتبر نیست.');
+  function show(next, notice = '') {
+    revision += 1;
+    step = next;
+    setBusy(false);
+    const reset = mode === 'reset';
+    const profile = step === 'profile';
+    const formFields = {
+      login: ['phone', 'password'],
+      request: ['phone'],
+      code: ['code'],
+      profile: needsName ? ['phone', 'name', 'password', 'confirm'] : ['phone', 'password', 'confirm'],
+    }[step];
+    for (const [name, input] of Object.entries(fields)) {
+      const visible = formFields.includes(name);
+      input.parentElement.hidden = !visible;
+      input.disabled = !visible;
+      if (name !== 'phone') input.value = '';
+    }
+    fields.phone.readOnly = profile;
+    if (profile) fields.phone.value = sentPhone;
+    fields.password.autocomplete = profile ? 'new-password' : 'current-password';
+    fields.password.setAttribute('aria-describedby', profile ? 'auth-password-hint' : '');
+    $('#auth-password-hint', dialog).hidden = !profile;
 
-        const token = d.access_token || d.token;
-        if (!token) throw new Error('اطلاعات ورود دریافت نشد. دوباره تلاش کن.');
-        localStorage.setItem(TOKEN_KEY, token);
-        syncAccountNav();
+    [title.textContent, desc.textContent, submit.textContent] = {
+      login: ['ورود به GuitarPS', 'با شماره موبایل و رمز عبورت وارد شو.', 'ورود'],
+      request: [reset ? 'بازیابی رمز عبور' : 'ساخت حساب GuitarPS', 'شماره موبایلت را وارد کن تا کد تأیید برایت پیامک شود.', 'دریافت کد تأیید'],
+      code: ['تأیید شماره موبایل', `کد پنج‌رقمی ارسال‌شده به ${sentPhone} را وارد کن.`, 'تأیید کد'],
+      profile: [needsName ? 'تکمیل ثبت‌نام' : 'تعیین رمز عبور جدید',
+        needsName ? 'شماره‌ات تأیید شد. برای تکمیل حساب، نام و رمزت را وارد کن.' : 'شماره‌ات تأیید شد. یک رمز تازه برای حسابت انتخاب کن.',
+        needsName ? 'ساخت حساب و ورود' : 'ذخیرهٔ رمز و ورود'],
+    }[step];
 
-        closeAuth();
-        toast('ورود با موفقیت انجام شد.');
-        const result = $('#form-result');
-        const ta = $('#challenge');
-        if (window.location.pathname === '/analysis.html' && result && ta && ta.value.trim()) {
-          result.style.display = 'block';
-          result.textContent = 'حساب تأیید شد. برای شروع، دکمهٔ تحلیل رایگان چالش را بزن.';
+    for (const action of actions) {
+      action.hidden = !({ login: ['register', 'reset'], request: ['login'], code: ['edit', 'login'], profile: ['login'] }[step])
+        .includes(action.dataset.authAction);
+    }
+    msg.textContent = notice;
+    if (!dialog.open) dialog.showModal();
+    fields[profile ? (needsName ? 'name' : 'password') : formFields[0]].focus();
+  }
+
+  function open(nextMode = 'login', notice = '') {
+    mode = nextMode;
+    sentPhone = '';
+    show(mode === 'login' ? 'login' : 'request', notice);
+  }
+
+  function close() {
+    revision += 1;
+    form.reset();
+    sentPhone = '';
+    msg.textContent = '';
+    dialog.close();
+  }
+
+  $('.auth-close', dialog).addEventListener('click', close);
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
+  for (const action of actions) {
+    action.addEventListener('click', () => open(action.dataset.authAction === 'edit' ? mode : action.dataset.authAction));
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const phone = normalizeOtpDigits(fields.phone.value);
+    const code = normalizeOtpDigits(fields.code.value);
+    const password = fields.password.value;
+    const name = fields.name.value.trim();
+    const fail = (field, message) => {
+      msg.textContent = message;
+      fields[field].focus();
+    };
+    if (['login', 'request'].includes(step) && !/^09\d{9}$/.test(phone)) return fail('phone', 'شماره موبایل معتبر وارد کن.');
+    if (step === 'login' && !password) return fail('password', 'رمز عبورت را وارد کن.');
+    if (step === 'code' && !/^\d{5}$/.test(code)) return fail('code', 'کد پیامکی باید پنج رقم باشد.');
+    if (step === 'profile') {
+      if (needsName && !/\p{L}/u.test(name)) return fail('name', 'نامت را وارد کن.');
+      if (Array.from(password).length < 15 || !password.trim()) return fail('password', 'رمزی با دست‌کم ۱۵ نویسه وارد کن که فقط فاصله نباشد.');
+      if (password !== fields.confirm.value) return fail('confirm', 'رمز عبور و تکرارش یکسان نیستند.');
+    }
+
+    const version = revision;
+    setBusy(true);
+    msg.textContent = step === 'request' ? 'در حال ارسال کد…' : 'در حال بررسی…';
+    try {
+      if (step === 'request') {
+        await postAuth('otp/request', { phone, purpose: mode });
+        if (version !== revision) return;
+        sentPhone = phone;
+        fields.phone.value = phone;
+        show('code');
+      } else if (step === 'code') {
+        const data = await postAuth('otp/verify', { phone: sentPhone, code, purpose: mode });
+        if (version !== revision) return;
+        if (data.status !== 'profile_required' || data.phone !== sentPhone || typeof data.needs_name !== 'boolean') {
+          throw new Error('تأیید شماره کامل نشد. دوباره کد بگیر.');
         }
-      } catch (e) {
-        msg.textContent =
-          e.message === 'Failed to fetch'
-            ? 'اتصال به سرویس تایید برقرار نشد؛ مطمئن شو API در دسترس است.'
-            : e.message;
+        needsName = data.needs_name;
+        show('profile');
+      } else {
+        const data = step === 'login' ? await postAuth('password/login', { phone, password })
+          : await postAuth('profile', { phone: sentPhone, name: needsName ? name : undefined, password });
+        if (version !== revision) return;
+        completeSignIn(data);
+        close();
       }
-    });
-  }
-
-  if (backBtn) {
-    backBtn.addEventListener('click', () => {
-      $('#step-otp').classList.remove('active');
-      $('#step-phone').classList.add('active');
-      $('#auth-desc').textContent = 'شماره موبایلت را وارد کن تا کد تایید برایت پیامک شود.';
-    });
-  }
+    } catch (error) {
+      if (version !== revision) return;
+      if (step === 'profile' && error.status === 401) show('request', error.message);
+      else if (step === 'code' && error.status === 409) open('login', error.message);
+      else msg.textContent = error.message;
+    } finally {
+      if (version === revision) setBusy(false);
+    }
+  });
+  document.body.append(dialog);
+  return { open };
 }
 
 /* ---------- فرم تماس (بدون بک‌اند: mailto) ---------- */

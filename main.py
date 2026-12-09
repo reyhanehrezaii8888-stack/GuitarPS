@@ -7,9 +7,15 @@ import logging
 import sqlite3
 import time
 import requests
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, HTTPException, Request, status
+from threading import BoundedSemaphore
+from typing import Literal
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+from fastapi import FastAPI, Depends, HTTPException, Request, Response, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer, HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
@@ -60,8 +66,16 @@ OTP_TTL = 300
 OTP_SEND_RULES = ((1, 60), (3, 900))
 OTP_GLOBAL_SEND_RULES = ((100, 900),)
 OTP_VERIFY_RULES = ((5, OTP_TTL),)
+PASSWORD_LOGIN_RULES = ((6, 900),)
+PASSWORD_GLOBAL_RULES = ((120, 60),)
+PROFILE_TTL = 15 * 60
+PROFILE_COOKIE = "__Host-guitarps-profile"
+PASSWORD_HASHER = PasswordHasher()
+PASSWORD_SLOTS = BoundedSemaphore(2)
+# Verify an equivalent hash even when the account has no password.
+DUMMY_PASSWORD_HASH = PASSWORD_HASHER.hash(secrets.token_urlsafe(32))
 OTP_EVENT_RETENTION = max(window for rules in (
-    OTP_SEND_RULES, OTP_GLOBAL_SEND_RULES, OTP_VERIFY_RULES
+    OTP_SEND_RULES, OTP_GLOBAL_SEND_RULES, OTP_VERIFY_RULES, PASSWORD_LOGIN_RULES, PASSWORD_GLOBAL_RULES
 ) for _, window in rules)
 OTP_DIGIT_MAP = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
@@ -96,6 +110,19 @@ def init_db() -> None:
         columns = {row["name"] for row in cur.execute("PRAGMA table_info(users)")}
         if "used_analyses" not in columns:
             cur.execute("ALTER TABLE users ADD COLUMN used_analyses INTEGER NOT NULL DEFAULT 0")
+        if "display_name" not in columns:
+            cur.execute("ALTER TABLE users ADD COLUMN display_name TEXT")
+        if "password_hash" not in columns:
+            cur.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        if "session_version" not in columns:
+            cur.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS profile_tickets (
+                phone TEXT PRIMARY KEY REFERENCES users(phone) ON DELETE CASCADE,
+                digest TEXT NOT NULL UNIQUE,
+                expires_at REAL NOT NULL
+            )
+        """)
         cur.execute(
             """
             CREATE TABLE IF NOT EXISTS otp_codes (
@@ -158,11 +185,34 @@ def get_ai_client() -> OpenAI:
 
 class OTPRequestIn(BaseModel):
     phone: str = Field(..., min_length=10, max_length=15)
+    purpose: Literal["register", "reset"] = "register"
 
 
-class OTPVerifyIn(BaseModel):
-    phone: str = Field(..., min_length=10, max_length=15)
+class OTPVerifyIn(OTPRequestIn):
     code: str = Field(..., min_length=4, max_length=8)
+
+
+class PasswordLoginIn(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=15)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class ProfilePasswordIn(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=15)
+    name: str | None = Field(default=None, max_length=80)
+    password: str = Field(..., min_length=15, max_length=128)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/auth/"):
+        # Default validation errors can include submitted values (including secrets).
+        return JSONResponse(
+            {"detail": "اطلاعات واردشده را بررسی کن."},
+            status_code=422,
+            headers={"Cache-Control": "no-store"},
+        )
+    return await request_validation_exception_handler(request, exc)
 
 
 class AnalyzeIn(BaseModel):
@@ -229,13 +279,32 @@ def reserve_otp_attempt(conn, action, subject, now, rules):
     conn.execute("DELETE FROM otp_rate_events WHERE occurred_at <= ?", (now - OTP_EVENT_RETENTION,))
 
 
-def create_access_token(phone: str) -> str:
+def create_access_token(phone: str, session_version: int) -> str:
     payload = {
         "sub": phone,
+        "sv": session_version,
         "exp": datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRE_MINUTES),
         "iat": datetime.now(timezone.utc),
     }
     return jwt.encode(payload, require_auth_secret(), algorithm=JWT_ALGORITHM)
+
+
+def signed_in(response: Response, phone: str, used: int, session_version: int) -> TokenOut:
+    response.headers["Cache-Control"] = "no-store"
+    return TokenOut(
+        access_token=create_access_token(phone, session_version),
+        remaining_analyses=max(0, MAX_FREE_ANALYSES - used),
+    )
+
+
+@contextmanager
+def password_slot():
+    if not PASSWORD_SLOTS.acquire(blocking=False):
+        raise HTTPException(503, detail="سرویس ورود شلوغ است. چند لحظه بعد دوباره تلاش کن.")
+    try:
+        yield
+    finally:
+        PASSWORD_SLOTS.release()
 
 
 def get_current_user(
@@ -262,11 +331,10 @@ def get_current_user(
             detail="توکن نامعتبر است",
         )
     phone = payload.get("sub")
-    if not phone:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="توکن نامعتبر است",
-        )
+    with closing(get_db_connection()) as conn:
+        user = conn.execute("SELECT session_version, password_hash FROM users WHERE phone = ?", (phone,)).fetchone()
+    if user is None or not user["password_hash"] or user["session_version"] != payload.get("sv", 0):
+        raise HTTPException(401, detail="نشست ورود معتبر نیست. دوباره وارد شو.")
     return phone
 
 
@@ -329,7 +397,7 @@ def request_otp(payload: OTPRequestIn):
         conn.execute("DELETE FROM otp_codes WHERE expires_at <= ?", (now,))
         cur = conn.execute(
             "INSERT INTO otp_codes (phone, code, expires_at, consumed) VALUES (?, ?, ?, 1)",
-            (phone, otp_digest("code", f"{phone}:{code}", key), now + OTP_TTL),
+            (phone, otp_digest("code", f"{payload.purpose}:{phone}:{code}", key), now + OTP_TTL),
         )
         otp_id = cur.lastrowid
 
@@ -370,8 +438,8 @@ def request_otp(payload: OTPRequestIn):
     }
 
 
-@app.post("/api/auth/otp/verify", response_model=TokenOut)
-def verify_otp(payload: OTPVerifyIn):
+@app.post("/api/auth/otp/verify")
+def verify_otp(payload: OTPVerifyIn, response: Response):
     phone = valid_otp_phone(payload.phone)
     code = payload.code.strip().translate(OTP_DIGIT_MAP)
     if not re.fullmatch(r"[0-9]{5}", code):
@@ -379,7 +447,9 @@ def verify_otp(payload: OTPVerifyIn):
 
     key = require_auth_secret()
     subject = otp_digest("rate", phone, key)
-    used = None
+    ticket = secrets.token_urlsafe(32)
+    verified = already_registered = no_account = False
+    needs_name = True
     with closing(get_db_connection()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         now = time.time()
@@ -391,24 +461,123 @@ def verify_otp(payload: OTPVerifyIn):
             (phone, now),
         ).fetchone()
         if row is not None and secrets.compare_digest(
-            row["code"].encode(), otp_digest("code", f"{phone}:{code}", key).encode()
+            row["code"].encode(), otp_digest("code", f"{payload.purpose}:{phone}:{code}", key).encode()
         ):
             conn.execute("UPDATE otp_codes SET consumed = 1 WHERE id = ?", (row["id"],))
-            conn.execute(
-                "INSERT OR IGNORE INTO users (phone, used_analyses, created_at) VALUES (?, 0, ?)",
-                (phone, datetime.now(timezone.utc).isoformat()),
-            )
-            used = conn.execute("SELECT used_analyses FROM users WHERE phone = ?", (phone,)).fetchone()[0]
+            user = conn.execute("SELECT display_name, password_hash FROM users WHERE phone = ?", (phone,)).fetchone()
+            has_account = user is not None and bool(user["password_hash"])
+            already_registered = payload.purpose == "register" and has_account
+            no_account = payload.purpose == "reset" and not has_account
+            if not (already_registered or no_account):
+                needs_name = user is None or user["display_name"] is None
+                if user is None:
+                    conn.execute(
+                        "INSERT INTO users (phone, used_analyses, created_at) VALUES (?, 0, ?)",
+                        (phone, datetime.now(timezone.utc).isoformat()),
+                    )
+                conn.execute("DELETE FROM profile_tickets WHERE expires_at <= ?", (now,))
+                conn.execute(
+                    """INSERT INTO profile_tickets (phone, digest, expires_at) VALUES (?, ?, ?)
+                       ON CONFLICT(phone) DO UPDATE SET digest = excluded.digest, expires_at = excluded.expires_at""",
+                    (phone, otp_digest("profile", ticket, key), now + PROFILE_TTL),
+                )
+            verified = True
 
-    if used is None:
+    if not verified:
         # Commit unsuccessful attempts too, so restarting or resending cannot reset them.
         raise HTTPException(400, detail="کد تایید اشتباه است یا منقضی شده")
+    if already_registered:
+        # Only disclose account existence after the caller has proved control of the phone.
+        raise HTTPException(409, detail="برای این شماره حساب ساخته شده است. وارد شو یا رمزت را بازیابی کن.")
+    if no_account:
+        raise HTTPException(409, detail="برای این شماره حسابی پیدا نشد. اول ثبت‌نام کن.")
 
-    token = create_access_token(phone)
-    return TokenOut(
-        access_token=token,
-        remaining_analyses=max(0, MAX_FREE_ANALYSES - used),
+    response.headers["Cache-Control"] = "no-store"
+    response.set_cookie(
+        PROFILE_COOKIE, ticket, max_age=PROFILE_TTL, secure=True, httponly=True, samesite="strict", path="/"
     )
+    return {"status": "profile_required", "phone": phone, "needs_name": needs_name}
+
+
+def get_profile_ticket(request: Request) -> str:
+    ticket = request.cookies.get(PROFILE_COOKIE, "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", ticket):
+        raise HTTPException(401, detail="مهلت تأیید گذشته است. دوباره کد پیامکی بگیر.")
+    return otp_digest("profile", ticket, require_auth_secret())
+
+
+def read_profile_ticket(conn, digest):
+    row = conn.execute(
+        """SELECT u.phone, u.display_name, u.used_analyses, u.session_version
+           FROM profile_tickets t JOIN users u ON u.phone = t.phone
+           WHERE t.digest = ? AND t.expires_at > ?""",
+        (digest, time.time()),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(401, detail="مهلت تأیید گذشته است. دوباره کد پیامکی بگیر.")
+    return row
+
+
+@app.get("/api/auth/profile")
+def profile_status(response: Response, digest: str = Depends(get_profile_ticket)):
+    with closing(get_db_connection()) as conn:
+        row = read_profile_ticket(conn, digest)
+    response.headers["Cache-Control"] = "no-store"
+    return {"phone": row["phone"], "needs_name": row["display_name"] is None}
+
+
+@app.post("/api/auth/profile", response_model=TokenOut)
+def set_profile_password(
+    payload: ProfilePasswordIn, response: Response, digest: str = Depends(get_profile_ticket)
+):
+    with closing(get_db_connection()) as conn:
+        row = read_profile_ticket(conn, digest)
+        if row["phone"] != valid_otp_phone(payload.phone):
+            raise HTTPException(401, detail="شماره با این تأیید پیامکی همخوان نیست. دوباره کد بگیر.")
+    name = row["display_name"]
+    if name is None:
+        name = " ".join((payload.name or "").split())
+        if not name or not any(char.isalpha() for char in name):
+            raise HTTPException(422, detail="نامت را وارد کن.")
+    if not payload.password.strip():
+        raise HTTPException(422, detail="رمز عبور نمی‌تواند فقط از فاصله تشکیل شود.")
+    with password_slot():
+        password_hash = PASSWORD_HASHER.hash(payload.password)
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        # Recheck after hashing: expired, replaced, or consumed tickets cannot update a password.
+        row = read_profile_ticket(conn, digest)
+        version = row["session_version"] + 1
+        conn.execute(
+            "UPDATE users SET display_name = ?, password_hash = ?, session_version = ? WHERE phone = ?",
+            (name, password_hash, version, row["phone"]),
+        )
+        conn.execute("DELETE FROM profile_tickets WHERE digest = ?", (digest,))
+    response.delete_cookie(PROFILE_COOKIE, secure=True, httponly=True, samesite="strict", path="/")
+    return signed_in(response, row["phone"], row["used_analyses"], version)
+
+
+@app.post("/api/auth/password/login", response_model=TokenOut)
+def password_login(payload: PasswordLoginIn, response: Response):
+    phone = valid_otp_phone(payload.phone)
+    subject = otp_digest("password-rate", phone, require_auth_secret())
+    with password_slot():
+        with closing(get_db_connection()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            reserve_otp_attempt(conn, "password-login", subject, now, PASSWORD_LOGIN_RULES)
+            reserve_otp_attempt(conn, "password-login", "*", now, PASSWORD_GLOBAL_RULES)
+            row = conn.execute(
+                "SELECT password_hash, used_analyses, session_version FROM users WHERE phone = ?", (phone,)
+            ).fetchone()
+        password_hash = row["password_hash"] if row else None
+        try:
+            valid = PASSWORD_HASHER.verify(password_hash or DUMMY_PASSWORD_HASH, payload.password)
+        except (VerificationError, InvalidHashError):
+            valid = False
+    if not valid or not password_hash:
+        raise HTTPException(401, detail="شماره موبایل یا رمز عبور درست نیست.")
+    return signed_in(response, phone, row["used_analyses"], row["session_version"])
 
 
 @app.get("/api/auth/me")
@@ -416,7 +585,7 @@ def get_account(phone: str = Depends(get_current_user)):
     conn = get_db_connection()
     try:
         user = conn.execute(
-            "SELECT id, used_analyses FROM users WHERE phone = ?", (phone,)
+            "SELECT id, display_name, used_analyses FROM users WHERE phone = ?", (phone,)
         ).fetchone()
         if user is None:
             raise HTTPException(status_code=401, detail="حساب کاربری یافت نشد")
@@ -429,6 +598,8 @@ def get_account(phone: str = Depends(get_current_user)):
         conn.close()
     return JSONResponse(
         {
+            "name": user["display_name"],
+            "phone": phone,
             "remaining_analyses": max(0, MAX_FREE_ANALYSES - user["used_analyses"]),
             "recent_challenges": [row["challenge_text"] for row in challenges],
         },
