@@ -24,6 +24,9 @@ import jwt
 from dotenv import load_dotenv
 from contact_api import router as contact_router
 from admin_billing import has_active_vips, init_billing, list_billing, record_manual_payment
+from bale_billing import USERNAME as BALE_USERNAME_PATTERN
+from bale_billing import create_order, init_bale, order_status, production_checkout_config, test_checkout_enabled
+from bale_production import ProductionBalePoller
 
 
 load_dotenv()
@@ -172,15 +175,36 @@ def init_db() -> None:
             ON submitted_challenges(user_id, id DESC)
         """)
         init_billing(conn)
+        init_bale(conn)
         conn.commit()
         logger.info("Database successfully initialized at %s", DB_FILE)
     finally:
         conn.close()
 
 
+@contextmanager
+def bale_transaction():
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        yield conn
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+    config = production_checkout_config(DB_FILE)
+    app.state.bale_poller = ProductionBalePoller(DB_FILE, bale_transaction, config) if config else None
+    if app.state.bale_poller is not None:
+        app.state.bale_poller.start()
+    elif os.getenv('BALE_PAYMENTS_ENABLED') == '1' and not test_checkout_enabled(DB_FILE):
+        logger.warning('Bale checkout is disabled: production configuration is incomplete or invalid.')
+
+
+@app.on_event("shutdown")
+def stop_bale_poller() -> None:
+    poller = getattr(app.state, 'bale_poller', None)
+    if poller is not None:
+        poller.stop()
 
 
 def get_ai_client() -> OpenAI:
@@ -358,12 +382,49 @@ def get_current_user(
 
 
 @app.middleware("http")
-async def protect_admin_responses(request: Request, call_next):
+async def protect_private_responses(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path.rstrip('/')
     if path == '/admin' or path.startswith('/api/admin/'):
         response.headers.update(ADMIN_PRIVATE_HEADERS)
+    if path.startswith('/api/billing/'):
+        response.headers['Cache-Control'] = 'no-store'
     return response
+
+
+@app.post('/api/billing/bale/orders', status_code=201)
+def create_bale_order(phone: str = Depends(get_current_user)):
+    poller = getattr(app.state, 'bale_poller', None)
+    if (poller is not None and os.getenv('BALE_PAYMENTS_ENABLED') == '1'
+            and os.getenv('BALE_ACCEPT_NEW_ORDERS') == '1' and poller.ready()):
+        username = poller.username
+    elif test_checkout_enabled(DB_FILE):
+        username = os.getenv('BALE_BOT_USERNAME', '')
+    else:
+        username = ''
+    if not BALE_USERNAME_PATTERN.fullmatch(username):
+        raise HTTPException(503, detail='خرید با کیف پول بله فعلاً فعال نیست.')
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        user = conn.execute('SELECT id FROM users WHERE phone = ?', (phone,)).fetchone()
+        if user is None:
+            raise HTTPException(401, detail='حساب کاربری یافت نشد.')
+        payment_id, start = create_order(conn, user['id'], int(time.time()))
+    return {'id': payment_id, 'bot_url': f'https://ble.ir/{username}?start={start}'}
+
+
+@app.get('/api/billing/bale/orders/{payment_id}')
+def get_bale_order(payment_id: int, phone: str = Depends(get_current_user)):
+    if not 0 < payment_id < 2**63:
+        raise HTTPException(404)
+    with closing(get_db_connection()) as conn:
+        user = conn.execute('SELECT id FROM users WHERE phone = ?', (phone,)).fetchone()
+        if user is None:
+            raise HTTPException(401, detail='حساب کاربری یافت نشد.')
+        order = order_status(conn, user['id'], payment_id, int(time.time()))
+        if order is None:
+            raise HTTPException(404, detail='سفارش پیدا نشد.')
+        return {'status': order['status']}
 
 
 def verify_admin(request: Request, credentials: HTTPBasicCredentials = Depends(security_basic)):
