@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>سوالات متداول | GuitarPS</title>
-<meta name="description" content="پاسخ پرسش‌های پرتکرار دربارهٔ GuitarPS: سهمیهٔ رایگان، ورود با کد پیامکی، پلن ViPS، حریم خصوصی و محدودیت‌ها.">
+<meta name="description" content="پاسخ پرسش‌های پرتکرار دربارهٔ GuitarPS: سهمیهٔ رایگان، ورود با رمز عبور، پلن ViPS، حریم خصوصی و محدودیت‌ها.">
 <link rel="canonical" href="https://guitarreyhane.ir/faq.html">
 <meta property="og:title" content="سوالات متداول | GuitarPS">
-<meta property="og:description" content="پاسخ پرسش‌های پرتکرار دربارهٔ GuitarPS، سهمیهٔ رایگان، ورود با کد پیامکی و محدودیت‌ها.">
+<meta property="og:description" content="پاسخ پرسش‌های پرتکرار دربارهٔ GuitarPS، سهمیهٔ رایگان، ورود با رمز عبور و محدودیت‌ها.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=password1">
 </head>
 <body>
 <div id="site-header"></div>
@@ -55,7 +55,7 @@
 
       <div class="faq-item">
         <button class="faq-q"><span>برای ثبت‌نام باید رمز عبور بسازم؟</span><span>＋</span></button>
-        <div class="faq-a">نه. ورود و تأیید حساب فقط با کد یک‌بارمصرف پیامکی انجام می‌شود؛ رمز عبوری برای حفظ‌کردن وجود ندارد.</div>
+        <div class="faq-a">بله. بعد از تأیید شماره با کد پیامکی، برای تکمیل ثبت‌نام باید نام و رمز عبورت را وارد کنی. برای ورودهای بعدی از شماره و رمزت استفاده کن. اگر رمز را فراموش کردی، در پنجرهٔ ورود «رمزم را فراموش کردم» را بزن تا بعد از تأیید پیامکی، رمز تازه‌ای بسازی.</div>
       </div>
 
       <div class="faq-item">
@@ -132,31 +132,7 @@ fetch('./assets/footer.html')
   .catch(error => console.error(error));
 
 </script>
-
-
-<div class="modal-back" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-  <div class="modal">
-    <button class="close" aria-label="بستن" onclick="closeAuth()">&#215;</button>
-    <h3 id="auth-title">ورود به GuitarPS</h3>
-    <p id="auth-desc">شماره موبایلت را وارد کن تا کد تایید برایت پیامک شود.</p>
-    <div class="auth-step active" id="step-phone">
-      <label for="phone">شماره موبایل</label>
-      <input id="phone" type="tel" inputmode="tel" placeholder="09xxxxxxxxx">
-      <div class="auth-msg" id="phone-msg"></div>
-      <button class="primary" id="request-otp">دریافت کد تایید</button>
-    </div>
-    <div class="auth-step" id="step-otp">
-      <label for="otp">کد پیامک‌شده</label>
-      <input id="otp" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
-      <div class="auth-msg" id="otp-msg"></div>
-      <button class="primary" id="verify-otp">تایید و ادامه</button>
-      <button class="back-link" id="back-phone">&#8592; تغییر شماره موبایل</button>
-      </div>
-     </div>
-    </div>
-  </div>
-</div>
-<div class="toast" id="toast"></div>
-<script src="assets/app.js"></script>
+<div class="toast" id="toast" role="status"></div>
+<script src="assets/app.js?v=password1"></script>
 </body>
 </html>

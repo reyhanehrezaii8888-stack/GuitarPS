@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="در GuitarPS از چه اطلاعاتی برای ورود، تحلیل نوازندگی و پشتیبانی استفاده می‌کنیم و چطور می‌توانی درخواست دسترسی، اصلاح یا حذف بدهی؟">
   <title>حریم خصوصی و امنیت | GuitarPS</title>
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=password1">
 
   <style>
     .privacy-skip {
@@ -21,8 +21,7 @@
       --shadow: 0 16px 40px #4a19500b;
       background: var(--bg); color: var(--ink); line-height: 1.85;
     }
-    
-    }
+
     #privacy a { color: var(--accent); text-underline-offset: 4px; }
     #privacy a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     #privacy .privacy-wrap { width: min(1080px, calc(100% - 32px)); margin-inline: auto; }
@@ -139,7 +138,8 @@
         <article class="privacy-card privacy-policy" aria-label="سیاست حریم خصوصی GuitarPS">
           <section id="account" aria-labelledby="account-title">
             <h2 id="account-title"><span class="privacy-index" aria-hidden="true">۱</span> ورود به حساب</h2>
-            <p>از شمارهٔ موبایلت برای ارسال کد ورود و مدیریت سهمیهٔ تحلیل حسابت استفاده می‌کنیم. کد ورود را با کسی به اشتراک نگذار، حتی با پشتیبانی.</p>
+            <p>برای ساخت حساب، شمارهٔ موبایلت را با کد پیامکی تأیید می‌کنی و نام و رمز عبورت را وارد می‌کنی. از شمارهٔ موبایل برای شناسایی حساب، مدیریت سهمیهٔ تحلیل و ارسال کد بازیابی رمز استفاده می‌کنیم. برای ورود، شمارهٔ موبایل و رمزت را وارد می‌کنی.</p>
+            <p>رمز عبورت به‌صورت هش (نه متن قابل خواندن) ذخیره می‌شود. رمز و کد تأیید را با کسی به اشتراک نگذار، حتی با پشتیبانی.</p>
           </section>
           <section id="analysis" aria-labelledby="analysis-title">
             <h2 id="analysis-title"><span class="privacy-index" aria-hidden="true">۲</span> تحلیل نوازندگی</h2>
@@ -168,31 +168,9 @@
 
   <div id="site-footer"></div>
 
-  <div class="modal-back" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-    <div class="modal">
-      <button type="button" class="close" aria-label="بستن" onclick="closeAuth()">&#215;</button>
-      <h3 id="auth-title">ورود به GuitarPS</h3>
-      <p id="auth-desc">شماره موبایلت را وارد کن تا کد تأیید برایت پیامک شود.</p>
-
-      <div class="auth-step active" id="step-phone">
-        <label for="phone">شماره موبایل</label>
-        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxxx">
-        <div class="auth-msg" id="phone-msg" aria-live="polite"></div>
-        <button type="button" class="primary" id="request-otp">دریافت کد تأیید</button>
-      </div>
-
-      <div class="auth-step" id="step-otp">
-        <label for="otp">کد پیامک‌شده</label>
-        <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="-----">
-        <div class="auth-msg" id="otp-msg" aria-live="polite"></div>
-        <button type="button" class="primary" id="verify-otp">تأیید و ادامه</button>
-        <button type="button" class="back-link" id="back-phone">&#8592; تغییر شماره موبایل</button>
-      </div>
-    </div>
-  </div>
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="assets/app.js"></script>
+  <script src="assets/app.js?v=password1"></script>
   <script>
     function loadSharedLayout() {
       const parts = [

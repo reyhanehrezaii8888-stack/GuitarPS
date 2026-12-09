@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="شرایط استفاده از GuitarPS، تمدید دستی اشتراک، انصراف از خرید و پیگیری پرداخت.">
   <title>قوانین و شرایط استفاده | GuitarPS</title>
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=password1">
 
   <style>
     #terms {
@@ -165,29 +165,8 @@
 
   <div id="site-footer"></div>
 
-  <div class="modal-back" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-    <div class="modal">
-      <button class="close" type="button" aria-label="بستن" onclick="closeAuth()">×</button>
-      <h3 id="auth-title">ورود به GuitarPS</h3>
-      <p id="auth-desc">شماره موبایلت را وارد کن تا کد تأیید برایت پیامک شود.</p>
-      <div class="auth-step active" id="step-phone">
-        <label for="phone">شماره موبایل</label>
-        <input id="phone" type="tel" inputmode="tel" placeholder="09xxxxxxxxx">
-        <div class="auth-msg" id="phone-msg"></div>
-        <button class="primary" type="button" id="request-otp">دریافت کد تأیید</button>
-      </div>
-      <div class="auth-step" id="step-otp">
-        <label for="otp">کد پیامک‌شده</label>
-        <input id="otp" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
-        <div class="auth-msg" id="otp-msg"></div>
-        <button class="primary" type="button" id="verify-otp">تأیید و ادامه</button>
-        <button class="back-link" type="button" id="back-phone">← تغییر شماره موبایل</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
-  <script src="assets/app.js"></script>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="assets/app.js?v=password1"></script>
   <script>
     function loadSharedLayout() {
       for (const [id, path] of [
