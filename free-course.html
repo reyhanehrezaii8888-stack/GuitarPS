@@ -6,6 +6,7 @@
   <title>دوره رایگان گیتار | GuitarPS</title>
   <meta name="description" content="دورهٔ رایگان GuitarPS: چند مشکل رایج نوازندگی گیتار، تمرین‌هایی برای حلشان و ابزارهایی که به کارت می‌آیند.">
   <link rel="stylesheet" href="assets/style.css?v=password1">
+  <style>#course-retry[hidden]{display:none}</style>
 </head>
 <body>
   <div id="site-header"></div>
@@ -17,24 +18,102 @@
         <p>آکورد باره‌دار رو به‌تنهایی می‌گیری، ولی وقتی از آکورد سردسته بهش می‌رسی، ضرب از دستت می‌ره؟ دوره رو از همین‌جا شروع می‌کنیم.</p>
       </div>
     </section>
+
     <section aria-label="ویدئوی دوره" style="padding:clamp(24px,5vw,56px) 0">
-      <div class="wrap">
-<iframe
-  src="https://www.aparat.com/video/video/embed/videohash/awrsb79/vt/frame"
-  title="ویدئوی دوره رایگان گیتار"
-  style="display:block;width:100%;max-width:800px;aspect-ratio:16/9;margin-inline:auto;border:0"
-  allowfullscreen>
-</iframe>
-<p style="text-align:center">
-  <a href="https://aparat.com/v/awrsb79">تماشای ویدئو در آپارات</a>
-</p>
+      <div class="wrap" style="text-align:center">
+        <p id="course-status" role="status">برای تماشای ویدئو، وارد حساب سایت شو یا ثبت‌نام کن.</p>
+        <div id="course-auth">
+          <button class="primary" id="course-login" type="button">ورود به حساب</button>
+          <button class="outline" id="course-register" type="button">ثبت‌نام رایگان</button>
+        </div>
+        <button class="outline" id="course-retry" type="button" hidden>تلاش دوباره</button>
+        <div id="course-player"></div>
+
+        <template id="course-video">
+          <div style="max-width:800px;margin-inline:auto">
+            <iframe
+              src="https://www.aparat.com/video/video/embed/videohash/awrsb79/vt/frame"
+              title="ویدئوی دوره رایگان گیتار"
+              style="display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:18px;background:#211629"
+              allow="fullscreen; picture-in-picture"
+              allowfullscreen></iframe>
+            <p style="margin:12px 0 0;text-align:center">
+              <a href="https://aparat.com/v/awrsb79">تماشای ویدئو در آپارات</a>
+            </p>
+          </div>
+        </template>
       </div>
     </section>
   </main>
+
   <div id="site-footer"></div>
   <div class="toast" id="toast" role="status"></div>
+
   <script src="assets/app.js?v=password2"></script>
   <script>
+    (() => {
+      const status = document.getElementById('course-status');
+      const auth = document.getElementById('course-auth');
+      const retry = document.getElementById('course-retry');
+      const player = document.getElementById('course-player');
+      const video = document.getElementById('course-video');
+      let requestId = 0;
+
+      const showAuth = () => {
+        status.textContent = 'برای تماشای ویدئو، وارد حساب سایت شو یا ثبت‌نام کن.';
+        auth.hidden = false;
+      };
+
+      const load = async () => {
+        const id = ++requestId;
+        player.replaceChildren();
+        retry.hidden = auth.hidden = true;
+        status.hidden = false;
+
+        let token;
+        try {
+          token = localStorage.getItem(TOKEN_KEY);
+        } catch {
+          // Storage is unavailable.
+        }
+
+        if (!token) return showAuth();
+        status.textContent = 'در حال بررسی ورود به حساب…';
+
+        try {
+          const response = await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          });
+          if (id !== requestId) return;
+          if (response.status === 401 || response.status === 403) return showAuth();
+          if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+            throw new Error('Account unavailable');
+          }
+          if (localStorage.getItem(TOKEN_KEY) !== token) return load();
+
+          player.replaceChildren(video.content.cloneNode(true));
+          status.hidden = true;
+        } catch {
+          if (id !== requestId) return;
+          status.textContent = 'فعلاً نتونستیم ورودت رو بررسی کنیم. دوباره تلاش کن.';
+          retry.hidden = false;
+        }
+      };
+
+      document.getElementById('course-login').addEventListener('click', () => openAuth());
+      document.getElementById('course-register').addEventListener('click', () => openAuth('register'));
+      retry.addEventListener('click', load);
+      window.addEventListener('guitarps:sign-in', load);
+      window.addEventListener('storage', (event) => {
+        if (event.key === TOKEN_KEY || event.key === null) load();
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) load();
+      });
+      load();
+    })();
+
     for (const [id, file] of [['site-header', 'header'], ['site-footer', 'footer']]) {
       const slot = document.getElementById(id);
       fetch(`./assets/${file}.html`)
