@@ -881,7 +881,7 @@ if os.path.isdir(_ASSETS_DIR):
 else:
     logger.warning("assets directory NOT found at %s", _ASSETS_DIR)
 
-_STATIC_PAGES = ["about", "contact", "faq", "pricing", "privacy", "terms", "analysis", "account"]
+_STATIC_PAGES = ["about", "contact", "faq", "pricing", "privacy", "terms", "analysis", "account", "free-course"]
 
 
 

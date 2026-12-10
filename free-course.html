@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>دوره رایگان گیتار | GuitarPS</title>
+  <meta name="description" content="دورهٔ رایگان GuitarPS: چند مشکل رایج نوازندگی گیتار، تمرین‌هایی برای حلشان و ابزارهایی که به کارت می‌آیند.">
+  <link rel="stylesheet" href="assets/style.css?v=password1">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main>
+    <section class="page-hero" aria-labelledby="course-title">
+      <div class="wrap">
+        <span class="kicker">آموزش گیتار</span>
+        <h1 id="course-title">دوره رایگان گیتار</h1>
+        <p>آکورد باره‌دار رو به‌تنهایی می‌گیری، ولی وقتی از آکورد سردسته بهش می‌رسی، ضرب از دستت می‌ره؟ دوره رو از همین‌جا شروع می‌کنیم.</p>
+      </div>
+    </section>
+    <section aria-label="ویدئوی دوره" style="padding:clamp(24px,5vw,56px) 0">
+      <div class="wrap">
+        <div style="max-width:800px;margin-inline:auto;aspect-ratio:16/9;display:grid;place-items:center;border-radius:18px;background:#211629;color:#f8effb;text-align:center;padding:16px">
+          <p style="margin:0">ویدئوی دوره به‌زودی اینجا قرار می‌گیره.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="assets/app.js?v=password2"></script>
+  <script>
+    for (const [id, file] of [['site-header', 'header'], ['site-footer', 'footer']]) {
+      const slot = document.getElementById(id);
+      fetch(`./assets/${file}.html`)
+        .then(response => {
+          if (!response.ok) throw new Error(`بارگذاری ${file} ناموفق بود`);
+          return response.text();
+        })
+        .then(html => {
+          if (file === 'header') {
+            slot.outerHTML = html;
+            document.querySelector('.links a[href="free-course.html"]')?.setAttribute('aria-current', 'page');
+          } else {
+            slot.innerHTML = html;
+          }
+        })
+        .catch(error => console.error(error));
+    }
+  </script>
+</body>
+</html>
