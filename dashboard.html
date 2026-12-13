@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>داشبورد گیتارپس | پیش‌نمایش</title>
+  <title>داشبورد هنرجو | گیتارپس</title>
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
   <style>
@@ -41,7 +41,7 @@
     }
     nav button[aria-current="page"] { background: var(--brand); color: white; }
     .exit { margin-top: auto; border-top: 1px solid #ffffff24; }
-    .shell { margin-right: 244px; }
+    .side:not([hidden]) + .shell { margin-inline-start: 244px; }
     .top {
       min-height: 66px; display: flex; align-items: center; gap: 10px;
       justify-content: space-between; padding: 0 26px;
@@ -79,6 +79,11 @@
     }
     .primary { background: var(--brand); color: white; border: 1px solid var(--brand); }
     .primary:hover { background: var(--brand-dark); }
+    a.primary, a.secondary { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+    #challenge-list { padding-inline-start: 24px; }
+    #challenge-list li { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #challenge-list li + li { margin-top: 8px; }
+    #account-short, #welcome, #account-name { overflow-wrap: anywhere; }
     .secondary, .chip {
       color: var(--brand-dark); background: var(--white);
       border: 1px solid var(--line);
@@ -92,11 +97,6 @@
       color: var(--muted); border: 1px solid var(--line);
     }
     .notice { margin-bottom: 12px; }
-    .history {
-      display: block; width: 100%; text-align: right;
-      background: var(--bg); color: var(--text);
-      border: 1px solid var(--line); border-radius: 10px; padding: 10px;
-    }
     .form-wrap { max-width: 760px; margin-inline: auto; }
     .form-wrap h2 { margin: 8px 0; }
     label { display: block; margin-bottom: 5px; font-weight: 700; }
@@ -110,22 +110,8 @@
     .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 15px; }
     .chip { background: var(--tint); font-size: 12px; }
     .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .lesson {
-      display: grid; place-items: center; min-height: 150px;
-      aspect-ratio: 16 / 7; max-height: 330px; margin-bottom: 14px;
-      border-radius: 12px; background: var(--tint);
-      color: var(--brand-dark); font-size: 42px;
-    }
-    .note { font-size: 12px; margin-top: 18px; color: var(--muted); }
-    dialog {
-      width: min(92%, 530px); padding: 22px;
-      color: var(--text); background: var(--white);
-      border: 1px solid var(--line); border-radius: 16px;
-    }
-    dialog p { line-height: 1.9; }
-    dialog::backdrop { background: #20172999; }
     @media (max-width: 820px) {
-      .shell { margin-right: 0; }
+      .side:not([hidden]) + .shell { margin-inline-start: 0; }
       .side:not(.open) { display: none; }
       .menu { display: inline-block; }
       .overlay:not([hidden]) {
@@ -145,7 +131,7 @@
 <body>
   <button class="overlay" id="overlay" aria-label="بستن منو" hidden></button>
 
-  <aside class="side" id="sidebar">
+  <aside class="side" id="sidebar" hidden>
     <div class="brand">گیتارپس<small>میز کار هنرجو</small></div>
     <nav aria-label="منوی داشبورد">
       <button type="button" data-page="home" aria-current="page">نمای کلی</button>
@@ -161,27 +147,24 @@
   <div class="shell">
     <header class="top">
       <div class="top-start">
-        <button class="menu secondary" id="menu" type="button"
+        <button class="menu secondary" id="menu" type="button" hidden
                 aria-controls="sidebar" aria-expanded="false">منو</button>
         <strong>میز کار هنرجو</strong>
       </div>
-      <button class="secondary" type="button" data-page="settings">هنرجوی نمونه</button>
+      <button class="secondary" id="account-short" type="button" data-page="settings" hidden>تنظیمات حساب</button>
     </header>
 
     <main>
-      <div id="notice" class="notice" role="status" hidden></div>
       <div class="intro">
         <div>
           <span class="tag">داشبورد گیتارپس</span>
           <h1 id="title" tabindex="-1">نمای کلی</h1>
         </div>
-        <button class="secondary" id="switch-user" type="button">
-          نمایش هنرجوی دارای سابقه
-        </button>
       </div>
-
+      <p id="notice" class="notice" role="status">در حال بررسی حساب…</p>
+      <a id="sign-in" class="primary" href="/#login" hidden>ورود به حساب</a>
+      <button id="retry" class="secondary" type="button" hidden>تلاش دوباره</button>
       <div id="screen"></div>
-      <p class="note">پیش‌نمایش با دادهٔ نمونه؛ به حساب، ویدئو یا پرداخت واقعی متصل نیست.</p>
     </main>
   </div>
 
@@ -189,7 +172,7 @@
     <section class="hero">
       <div>
         <span class="tag">پیشنهاد برای شروع</span>
-        <h2>به گیتارپس خوش اومدی!</h2>
+        <h2 id="welcome">به گیتارپس خوش اومدی!</h2>
         <p class="muted">از دورهٔ رایگان شروع کن و اولین قدم رو بردار.</p>
         <button class="primary" type="button" data-page="course">تماشای دورهٔ رایگان</button>
       </div>
@@ -205,8 +188,8 @@
 
     <div class="grid">
       <article class="card"><span class="muted">وضعیت اشتراک</span><strong id="subscription"></strong></article>
-      <article class="card"><span class="muted">پایان اشتراک</span><strong id="expiry"></strong></article>
-      <article class="card"><span class="muted">چالش‌های ذخیره‌شده</span><strong id="challenge-count"></strong></article>
+      <article class="card"><span class="muted" id="quota-label">تحلیل رایگان باقی‌مانده</span><strong id="quota"></strong></article>
+      <article class="card"><span class="muted">چالش‌های اخیر</span><strong id="challenge-count"></strong></article>
     </div>
 
     <section class="card quick">
@@ -218,9 +201,9 @@
 
   <template id="course-template">
     <section class="card">
-      <div class="lesson" aria-hidden="true">▷</div>
       <h2>دورهٔ رایگان گیتارپس</h2>
-      <p class="muted">این جایگاه نمایش ویدئو در نسخهٔ اصلیه.</p>
+      <p class="muted">درس را در صفحهٔ دورهٔ رایگان تماشا کن.</p>
+      <a class="primary" href="/free-course.html">باز کردن دورهٔ رایگان ←</a>
     </section>
   </template>
 
@@ -259,8 +242,8 @@
           </div>
         </div>
 
-        <p class="muted">در نسخهٔ اصلی، نتیجه در «تنظیمات حساب ← چالش‌های قبلی» در دسترسه.</p>
-        <button class="primary" type="submit">تحلیل رایگان چالش ←</button>
+        <p class="muted">در صفحهٔ تحلیل می‌تونی متنت رو بررسی و ارسال کنی. متن چالش‌های ثبت‌شده در تنظیمات حساب نمایش داده می‌شه.</p>
+        <button class="primary" type="submit">ادامه در صفحهٔ تحلیل ←</button>
         <p id="form-result" class="notice" role="status" hidden></p>
       </form>
     </section>
@@ -270,15 +253,14 @@
     <section class="card">
       <h2>اشتراک من</h2>
       <p class="muted" id="billing-status"></p>
-      <button class="primary" type="button" data-action="billing" id="billing-button"></button>
+      <a class="primary" href="/pricing.html">مشاهدهٔ پلن‌ها و قیمت‌ها ←</a>
     </section>
   </template>
 
   <template id="support-template">
     <section class="card">
       <h2>راه‌های ارتباط با پشتیبانی</h2>
-      <p>اینستاگرام، بله، تلگرام، روبیکا و ایمیل</p>
-      <p class="muted">لینک‌های رسمی بعد از تأیید اضافه می‌شن.</p>
+      <a class="secondary" href="/contact.html">صفحهٔ تماس با ما ←</a>
     </section>
   </template>
 
@@ -286,29 +268,16 @@
     <div class="stack">
       <section class="card">
         <h2>تنظیمات حساب کاربری</h2>
-        <p>هنرجوی نمونه</p>
+        <p>نام: <strong id="account-name">—</strong></p>
+        <p>شماره موبایل: <bdi id="account-phone" dir="ltr">—</bdi></p>
       </section>
       <section class="card">
-        <h2>چالش‌های قبلی</h2>
-        <p class="empty" id="no-history">هنوز چالشی ثبت نکردی.</p>
-        <button class="history" id="history-item" type="button" data-action="detail" hidden>
-          تعویض آکورد بدون مکث — مشاهدهٔ تحلیل نمونه ←
-        </button>
+        <h2>چالش‌های اخیر</h2>
+        <p class="empty" id="no-history" hidden>هنوز چالشی برای تحلیل نفرستادی.</p>
+        <ul id="challenge-list" hidden></ul>
       </section>
     </div>
   </template>
-
-  <dialog id="detail" aria-labelledby="detail-title">
-    <h2 id="detail-title">تحلیل نمونه: تعویض آکورد بدون مکث</h2>
-    <p><strong>توضیح:</strong> اگر شکل آکورد دوم رو بعد از برداشتن دست می‌سازی،
-      بین دو آکورد مکث ایجاد می‌شه. جای انگشت‌ها رو پیش از حرکت در نظر بگیر.</p>
-    <p><strong>تمرین:</strong> اول بین C و G بدون ضرب جابه‌جا شو. وقتی هر دو آکورد
-      تمیز شنیده شدن، با مترونوم تمرین کن و روی ضرب اول هر میزان آکورد رو عوض کن.</p>
-    <p><strong>ابزار:</strong> مترونوم. سرعتی رو انتخاب کن که هر دو آکورد بدون عجله صدا بدن.</p>
-    <form method="dialog">
-      <button class="secondary" type="submit">بستن</button>
-    </form>
-  </dialog>
 
   <script>
     const $ = id => document.getElementById(id);
@@ -321,8 +290,12 @@
       settings: "تنظیمات حساب"
     };
 
-    let currentPage = "home";
-    let hasHistory = false;
+    const TOKEN_KEY = 'guitarps_access_token';
+    const DRAFT_KEY = 'guitarps_analysis_draft';
+    const formatNumber = new Intl.NumberFormat('fa-IR');
+    let currentPage = 'home';
+    let account = null;
+    let loadVersion = 0;
 
     function setMenu(open) {
       $("sidebar").classList.toggle("open", open);
@@ -330,12 +303,72 @@
       $("menu").setAttribute("aria-expanded", String(open));
     }
 
-    function showNotice(text) {
-      $("notice").textContent = text;
-      $("notice").hidden = false;
+    function showNotice(text, action) {
+      $('notice').textContent = text;
+      $('notice').hidden = !text;
+      $('sign-in').hidden = action !== 'login';
+      $('retry').hidden = action !== 'retry';
+    }
+
+    function resetAccount() {
+      account = null;
+      setMenu(false);
+      currentPage = 'home';
+      $('title').textContent = titles.home;
+      $('sidebar').hidden = $('account-short').hidden = $('menu').hidden = true;
+      $('account-short').textContent = 'تنظیمات حساب';
+      $('screen').replaceChildren();
+    }
+
+    async function loadAccount() {
+      const version = ++loadVersion;
+      resetAccount();
+      showNotice('در حال بررسی حساب…');
+      try {
+        const token = localStorage.getItem(TOKEN_KEY);
+        if (!token) {
+          showNotice('برای مشاهدهٔ داشبورد، ابتدا وارد حسابت شو.', 'login');
+          return;
+        }
+        const response = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (version !== loadVersion) return;
+        if (localStorage.getItem(TOKEN_KEY) !== token) return void loadAccount();
+        if (response.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          showNotice('ورودت منقضی شده یا حساب در دسترس نیست. دوباره وارد شو.', 'login');
+          return;
+        }
+        if (!response.ok) throw new Error('Account unavailable');
+        const data = await response.json();
+        if (version !== loadVersion) return;
+        if (localStorage.getItem(TOKEN_KEY) !== token) return void loadAccount();
+        if (!Number.isInteger(data?.remaining_analyses) || data.remaining_analyses < 0 ||
+            (data.name != null && typeof data.name !== 'string') ||
+            typeof data.phone !== 'string' || typeof data.vips_active !== 'boolean' ||
+            !Array.isArray(data.recent_challenges) ||
+            !data.recent_challenges.every(text => typeof text === 'string')) {
+          throw new Error('Invalid account data');
+        }
+        account = data;
+        showNotice('');
+        $('sidebar').hidden = $('account-short').hidden = $('menu').hidden = false;
+        $('account-short').textContent = account.name?.trim() || 'تنظیمات حساب';
+        render();
+      } catch {
+        if (version !== loadVersion) return;
+        resetAccount();
+        showNotice('اطلاعات حساب در دسترس نیست. دوباره تلاش کن.', 'retry');
+      }
     }
 
     function render() {
+      if (!account) return;
+      const name = account.name?.trim() || '';
+      const active = account.vips_active;
+      const challenges = account.recent_challenges;
       $("title").textContent = titles[currentPage];
       $("screen").replaceChildren(
         $(currentPage + "-template").content.cloneNode(true)
@@ -349,32 +382,38 @@
         }
       });
 
-      if (currentPage === "home") {
-        $("subscription").textContent = hasHistory ? "اشتراک فعال" : "اشتراک فعال نیست";
-        $("expiry").textContent = hasHistory ? "۳۰ دی ۱۴۰۵" : "—";
-        $("challenge-count").textContent = hasHistory ? "۱ چالش" : "هنوز چالشی نداری";
+      if (currentPage === 'home') {
+        $('welcome').textContent = name ? `${name}، به گیتارپس خوش اومدی!` : 'به گیتارپس خوش اومدی!';
+        $('subscription').textContent = active ? 'اشتراک ViPS فعال' : 'اشتراک فعال نداری';
+        $('quota-label').textContent = active ? 'سهمیهٔ تحلیل' : 'تحلیل رایگان باقی‌مانده';
+        $('quota').textContent = active ? 'نامحدود' : formatNumber.format(account.remaining_analyses);
+        $('challenge-count').textContent = formatNumber.format(challenges.length);
       }
 
-      if (currentPage === "settings") {
-        $("no-history").hidden = hasHistory;
-        $("history-item").hidden = !hasHistory;
+      if (currentPage === 'settings') {
+        $('account-name').textContent = name || '—';
+        $('account-phone').textContent = account.phone || '—';
+        $('no-history').hidden = challenges.length > 0;
+        const list = $('challenge-list');
+        list.hidden = challenges.length === 0;
+        for (const text of challenges) {
+          const item = document.createElement('li');
+          item.textContent = text;
+          list.append(item);
+        }
       }
 
-      if (currentPage === "billing") {
-        $("billing-status").textContent = hasHistory
-          ? "اشتراک نمونه تا ۳۰ دی ۱۴۰۵ فعاله."
-          : "اشتراک فعال نداری.";
-        $("billing-button").textContent = hasHistory ? "تمدید اشتراک" : "خرید اشتراک";
+      if (currentPage === 'billing') {
+        $('billing-status').textContent = active ? 'اشتراک ViPS فعاله.' : 'اشتراک فعال نداری.';
       }
     }
 
     document.addEventListener("click", event => {
       const button = event.target.closest("button");
-      if (!button) return;
+      if (!button || !account) return;
 
       if (button.dataset.page && Object.hasOwn(titles, button.dataset.page)) {
         currentPage = button.dataset.page;
-        $("notice").hidden = true;
         setMenu(false);
         render();
         $("title").focus();
@@ -387,34 +426,43 @@
         return;
       }
 
-      if (button.dataset.action === "detail") $("detail").showModal();
-      if (button.dataset.action === "billing") {
-        showNotice("در پیش‌نمایش هیچ خرید یا تمدیدی انجام نمی‌شه.");
-      }
-      if (button.dataset.action === "logout") {
-        setMenu(false);
-        showNotice("این نسخه به حساب واقعی متصل نیست.");
-        $("title").focus();
+      if (button.dataset.action === 'logout') {
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+        } catch {
+          showNotice('خروج انجام نشد. دوباره تلاش کن.');
+          return;
+        }
+        ++loadVersion;
+        resetAccount();
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* optional draft */ }
+        window.location.replace('/');
       }
     });
 
-    $("screen").addEventListener("submit", event => {
-      if (event.target.id !== "analysis-form") return;
+    $('screen').addEventListener('submit', event => {
+      if (event.target.id !== 'analysis-form') return;
       event.preventDefault();
-      const hasText = Boolean($("challenge").value.trim());
-      $("form-result").textContent = hasText
-        ? "این فرم فقط برای پیش‌نمایشه. متن چالش ارسال یا ذخیره نشد."
-        : "اول چالشت رو بنویس.";
-      $("form-result").hidden = false;
-      if (!hasText) $("challenge").focus();
-    });
-
-    $("switch-user").addEventListener("click", () => {
-      hasHistory = !hasHistory;
-      $("switch-user").textContent = hasHistory
-        ? "نمایش هنرجوی تازه‌وارد"
-        : "نمایش هنرجوی دارای سابقه";
-      if (currentPage !== "analysis") render();
+      if (!account) return;
+      const challenge = $('challenge').value.trim();
+      const feedback = $('form-result');
+      if (!challenge) {
+        feedback.textContent = 'اول چالشت رو بنویس.';
+        feedback.hidden = false;
+        $('challenge').focus();
+        return;
+      }
+      try {
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+          challenge,
+          level: $('level').value,
+          guitar: 'کلاسیک',
+        }));
+        window.location.assign('/analysis.html');
+      } catch {
+        feedback.textContent = 'مرورگر اجازهٔ انتقال متن رو نمی‌ده. از صفحهٔ تحلیل استفاده کن.';
+        feedback.hidden = false;
+      }
     });
 
     $("menu").addEventListener("click", () => {
@@ -435,8 +483,18 @@
       }
     });
 
-    matchMedia("(max-width: 820px)").addEventListener("change", () => setMenu(false));
-    render();
+    matchMedia('(max-width: 820px)').addEventListener('change', () => setMenu(false));
+    $('retry').addEventListener('click', loadAccount);
+    window.addEventListener('storage', event => {
+      if (event.key === TOKEN_KEY || event.key === null) loadAccount();
+    });
+    window.addEventListener('pagehide', () => {
+      ++loadVersion;
+      resetAccount();
+      showNotice('در حال بررسی حساب…');
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted) loadAccount(); });
+    loadAccount();
   </script>
 </body>
 </html>
