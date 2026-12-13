@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>داشبورد گیتارپس | پیش‌نمایش</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
+  <style>
+    :root {
+      --brand: #9100be;
+      --brand-dark: #79009f;
+      --text: #201729;
+      --muted: #736b7d;
+      --line: #eee8f1;
+      --bg: #faf7fc;
+      --white: #fff;
+      --tint: #f4e6f9;
+      --side: #201729;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 15px Vazirmatn, Tahoma, sans-serif;
+    }
+    button, textarea, select { font: inherit; }
+    button { min-height: 44px; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+    .side {
+      position: fixed; inset: 0 0 0 auto; z-index: 3; width: 244px;
+      display: flex; flex-direction: column; padding: 24px 16px;
+      background: var(--side); color: white; overflow: auto;
+    }
+    .brand { font-size: 21px; font-weight: 850; margin: 0 10px 26px; }
+    .brand small { display: block; color: #cfbed5; font-size: 12px; }
+    nav { display: grid; gap: 5px; }
+    nav button, .exit {
+      border: 0; border-radius: 10px; background: transparent;
+      color: #f1e6f4; text-align: right; padding: 9px 13px;
+    }
+    nav button[aria-current="page"] { background: var(--brand); color: white; }
+    .exit { margin-top: auto; border-top: 1px solid #ffffff24; }
+    .shell { margin-right: 244px; }
+    .top {
+      min-height: 66px; display: flex; align-items: center; gap: 10px;
+      justify-content: space-between; padding: 0 26px;
+      background: var(--white); border-bottom: 1px solid var(--line);
+    }
+    .top-start { display: flex; align-items: center; gap: 8px; }
+    .menu, .overlay { display: none; }
+    main { max-width: 1150px; margin: auto; padding: 24px 26px 40px; }
+    .intro {
+      display: flex; justify-content: space-between; align-items: end;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 16px;
+    }
+    h1 { margin: 4px 0 0; font-size: clamp(24px, 4vw, 32px); }
+    h2 { margin: 0 0 8px; font-size: 19px; }
+    p { margin: 8px 0 14px; }
+    .muted { color: var(--muted); }
+    .tag {
+      display: inline-block; padding: 3px 9px; border-radius: 20px;
+      color: var(--brand-dark); background: var(--tint);
+      font-size: 12px; font-weight: 700;
+    }
+    .hero, .card {
+      border: 1px solid var(--line); background: var(--white);
+      border-radius: 16px; padding: 20px;
+    }
+    .hero {
+      min-height: 200px; display: flex; align-items: center;
+      justify-content: space-between; gap: 16px; padding: 26px;
+      background: linear-gradient(120deg, #fcf6ff, #f1e0f8);
+    }
+    .hero h2 { font-size: clamp(23px, 4vw, 33px); margin-top: 7px; }
+    .hero svg { width: clamp(90px, 20vw, 200px); color: var(--brand); }
+    .primary, .secondary, .chip {
+      border-radius: 10px; padding: 8px 13px; font-weight: 700;
+    }
+    .primary { background: var(--brand); color: white; border: 1px solid var(--brand); }
+    .primary:hover { background: var(--brand-dark); }
+    .secondary, .chip {
+      color: var(--brand-dark); background: var(--white);
+      border: 1px solid var(--line);
+    }
+    .grid, .stack { display: grid; gap: 12px; }
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
+    .grid strong { display: block; margin-top: 5px; }
+    .quick { margin-top: 12px; }
+    .empty, .notice {
+      padding: 12px; border-radius: 10px; background: var(--bg);
+      color: var(--muted); border: 1px solid var(--line);
+    }
+    .notice { margin-bottom: 12px; }
+    .history {
+      display: block; width: 100%; text-align: right;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+    }
+    .form-wrap { max-width: 760px; margin-inline: auto; }
+    .form-wrap h2 { margin: 8px 0; }
+    label { display: block; margin-bottom: 5px; font-weight: 700; }
+    textarea, select {
+      display: block; width: 100%; min-height: 44px; padding: 10px;
+      color: var(--text); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 10px;
+    }
+    textarea { min-height: 125px; resize: vertical; }
+    select:disabled { opacity: 1; cursor: not-allowed; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 15px; }
+    .chip { background: var(--tint); font-size: 12px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lesson {
+      display: grid; place-items: center; min-height: 150px;
+      aspect-ratio: 16 / 7; max-height: 330px; margin-bottom: 14px;
+      border-radius: 12px; background: var(--tint);
+      color: var(--brand-dark); font-size: 42px;
+    }
+    .note { font-size: 12px; margin-top: 18px; color: var(--muted); }
+    dialog {
+      width: min(92%, 530px); padding: 22px;
+      color: var(--text); background: var(--white);
+      border: 1px solid var(--line); border-radius: 16px;
+    }
+    dialog p { line-height: 1.9; }
+    dialog::backdrop { background: #20172999; }
+    @media (max-width: 820px) {
+      .shell { margin-right: 0; }
+      .side:not(.open) { display: none; }
+      .menu { display: inline-block; }
+      .overlay:not([hidden]) {
+        display: block; position: fixed; inset: 0; z-index: 2;
+        background: #20172980; border: 0; width: 100%;
+      }
+      main, .top { padding-inline: 15px; }
+    }
+    @media (max-width: 520px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero svg { display: none; }
+      .hero, .card { padding: 16px; }
+    }
+  </style>
+</head>
+
+<body>
+  <button class="overlay" id="overlay" aria-label="بستن منو" hidden></button>
+
+  <aside class="side" id="sidebar">
+    <div class="brand">گیتارپس<small>میز کار هنرجو</small></div>
+    <nav aria-label="منوی داشبورد">
+      <button type="button" data-page="home" aria-current="page">نمای کلی</button>
+      <button type="button" data-page="course">دورهٔ رایگان</button>
+      <button type="button" data-page="analysis">تحلیل چالش</button>
+      <button type="button" data-page="billing">مالی و اشتراک</button>
+      <button type="button" data-page="support">پشتیبانی</button>
+      <button type="button" data-page="settings">تنظیمات حساب</button>
+    </nav>
+    <button class="exit" type="button" data-action="logout">خروج از حساب</button>
+  </aside>
+
+  <div class="shell">
+    <header class="top">
+      <div class="top-start">
+        <button class="menu secondary" id="menu" type="button"
+                aria-controls="sidebar" aria-expanded="false">منو</button>
+        <strong>میز کار هنرجو</strong>
+      </div>
+      <button class="secondary" type="button" data-page="settings">هنرجوی نمونه</button>
+    </header>
+
+    <main>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <div class="intro">
+        <div>
+          <span class="tag">داشبورد گیتارپس</span>
+          <h1 id="title" tabindex="-1">نمای کلی</h1>
+        </div>
+        <button class="secondary" id="switch-user" type="button">
+          نمایش هنرجوی دارای سابقه
+        </button>
+      </div>
+
+      <div id="screen"></div>
+      <p class="note">پیش‌نمایش با دادهٔ نمونه؛ به حساب، ویدئو یا پرداخت واقعی متصل نیست.</p>
+    </main>
+  </div>
+
+  <template id="home-template">
+    <section class="hero">
+      <div>
+        <span class="tag">پیشنهاد برای شروع</span>
+        <h2>به گیتارپس خوش اومدی!</h2>
+        <p class="muted">از دورهٔ رایگان شروع کن و اولین قدم رو بردار.</p>
+        <button class="primary" type="button" data-page="course">تماشای دورهٔ رایگان</button>
+      </div>
+      <svg viewBox="0 0 200 150" fill="none" stroke="currentColor"
+           stroke-width="2" aria-hidden="true">
+        <circle cx="100" cy="75" r="67" opacity=".2"/>
+        <circle cx="100" cy="75" r="52" opacity=".3"/>
+        <rect x="55" y="43" width="90" height="64" rx="14" fill="white"/>
+        <path d="m94 62 22 13-22 13z" fill="currentColor"/>
+        <path d="M19 103h8l5-10 6 19 5-9h8m104-63h16m-8-8v16"/>
+      </svg>
+    </section>
+
+    <div class="grid">
+      <article class="card"><span class="muted">وضعیت اشتراک</span><strong id="subscription"></strong></article>
+      <article class="card"><span class="muted">پایان اشتراک</span><strong id="expiry"></strong></article>
+      <article class="card"><span class="muted">چالش‌های ذخیره‌شده</span><strong id="challenge-count"></strong></article>
+    </div>
+
+    <section class="card quick">
+      <h2>یه چالش توی نوازندگی داری؟</h2>
+      <p class="muted">چالشت رو توضیح بده تا تحلیلش کنی.</p>
+      <button class="secondary" type="button" data-page="analysis">شروع تحلیل جدید ←</button>
+    </section>
+  </template>
+
+  <template id="course-template">
+    <section class="card">
+      <div class="lesson" aria-hidden="true">▷</div>
+      <h2>دورهٔ رایگان گیتارپس</h2>
+      <p class="muted">این جایگاه نمایش ویدئو در نسخهٔ اصلیه.</p>
+    </section>
+  </template>
+
+  <template id="analysis-template">
+    <section class="form-wrap">
+      <span class="tag">سه تحلیل اول رایگان</span>
+      <h2>همین حالا چالش نوازندگی‌ات را تحلیل کن</h2>
+      <p class="muted">هرچه دقیق‌تر بنویسی، پاسخ کاربردی‌تری می‌گیری.</p>
+
+      <form class="card" id="analysis-form">
+        <label for="challenge">چالش یا سؤالت دربارهٔ نوازندگی</label>
+        <textarea id="challenge" required
+          placeholder="مثلاً: وقتی آکورد F می‌گیرم، سیم اول صدای گز می‌دهد…"></textarea>
+
+        <div class="chips">
+          <button class="chip" type="button" data-example>گز زدن آکورد F</button>
+          <button class="chip" type="button" data-example>درد مچ در باره گرفتن</button>
+          <button class="chip" type="button" data-example>نامیزان بودن ریتم ۶/۸</button>
+          <button class="chip" type="button" data-example>کندی تعویض C به G</button>
+        </div>
+
+        <div class="fields">
+          <div>
+            <label for="level">سطح نوازندگی</label>
+            <select id="level">
+              <option>مبتدی</option>
+              <option>متوسط</option>
+              <option>پیشرفته</option>
+            </select>
+          </div>
+          <div>
+            <label for="guitar">نوع گیتار</label>
+            <select id="guitar" disabled>
+              <option value="کلاسیک" selected>کلاسیک</option>
+            </select>
+          </div>
+        </div>
+
+        <p class="muted">در نسخهٔ اصلی، نتیجه در «تنظیمات حساب ← چالش‌های قبلی» در دسترسه.</p>
+        <button class="primary" type="submit">تحلیل رایگان چالش ←</button>
+        <p id="form-result" class="notice" role="status" hidden></p>
+      </form>
+    </section>
+  </template>
+
+  <template id="billing-template">
+    <section class="card">
+      <h2>اشتراک من</h2>
+      <p class="muted" id="billing-status"></p>
+      <button class="primary" type="button" data-action="billing" id="billing-button"></button>
+    </section>
+  </template>
+
+  <template id="support-template">
+    <section class="card">
+      <h2>راه‌های ارتباط با پشتیبانی</h2>
+      <p>اینستاگرام، بله، تلگرام، روبیکا و ایمیل</p>
+      <p class="muted">لینک‌های رسمی بعد از تأیید اضافه می‌شن.</p>
+    </section>
+  </template>
+
+  <template id="settings-template">
+    <div class="stack">
+      <section class="card">
+        <h2>تنظیمات حساب کاربری</h2>
+        <p>هنرجوی نمونه</p>
+      </section>
+      <section class="card">
+        <h2>چالش‌های قبلی</h2>
+        <p class="empty" id="no-history">هنوز چالشی ثبت نکردی.</p>
+        <button class="history" id="history-item" type="button" data-action="detail" hidden>
+          تعویض آکورد بدون مکث — مشاهدهٔ تحلیل نمونه ←
+        </button>
+      </section>
+    </div>
+  </template>
+
+  <dialog id="detail" aria-labelledby="detail-title">
+    <h2 id="detail-title">تحلیل نمونه: تعویض آکورد بدون مکث</h2>
+    <p><strong>توضیح:</strong> اگر شکل آکورد دوم رو بعد از برداشتن دست می‌سازی،
+      بین دو آکورد مکث ایجاد می‌شه. جای انگشت‌ها رو پیش از حرکت در نظر بگیر.</p>
+    <p><strong>تمرین:</strong> اول بین C و G بدون ضرب جابه‌جا شو. وقتی هر دو آکورد
+      تمیز شنیده شدن، با مترونوم تمرین کن و روی ضرب اول هر میزان آکورد رو عوض کن.</p>
+    <p><strong>ابزار:</strong> مترونوم. سرعتی رو انتخاب کن که هر دو آکورد بدون عجله صدا بدن.</p>
+    <form method="dialog">
+      <button class="secondary" type="submit">بستن</button>
+    </form>
+  </dialog>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const titles = {
+      home: "نمای کلی",
+      course: "دورهٔ رایگان",
+      analysis: "تحلیل چالش",
+      billing: "مالی و اشتراک",
+      support: "پشتیبانی",
+      settings: "تنظیمات حساب"
+    };
+
+    let currentPage = "home";
+    let hasHistory = false;
+
+    function setMenu(open) {
+      $("sidebar").classList.toggle("open", open);
+      $("overlay").hidden = !open;
+      $("menu").setAttribute("aria-expanded", String(open));
+    }
+
+    function showNotice(text) {
+      $("notice").textContent = text;
+      $("notice").hidden = false;
+    }
+
+    function render() {
+      $("title").textContent = titles[currentPage];
+      $("screen").replaceChildren(
+        $(currentPage + "-template").content.cloneNode(true)
+      );
+
+      document.querySelectorAll("nav [data-page]").forEach(button => {
+        if (button.dataset.page === currentPage) {
+          button.setAttribute("aria-current", "page");
+        } else {
+          button.removeAttribute("aria-current");
+        }
+      });
+
+      if (currentPage === "home") {
+        $("subscription").textContent = hasHistory ? "اشتراک فعال" : "اشتراک فعال نیست";
+        $("expiry").textContent = hasHistory ? "۳۰ دی ۱۴۰۵" : "—";
+        $("challenge-count").textContent = hasHistory ? "۱ چالش" : "هنوز چالشی نداری";
+      }
+
+      if (currentPage === "settings") {
+        $("no-history").hidden = hasHistory;
+        $("history-item").hidden = !hasHistory;
+      }
+
+      if (currentPage === "billing") {
+        $("billing-status").textContent = hasHistory
+          ? "اشتراک نمونه تا ۳۰ دی ۱۴۰۵ فعاله."
+          : "اشتراک فعال نداری.";
+        $("billing-button").textContent = hasHistory ? "تمدید اشتراک" : "خرید اشتراک";
+      }
+    }
+
+    document.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+
+      if (button.dataset.page && Object.hasOwn(titles, button.dataset.page)) {
+        currentPage = button.dataset.page;
+        $("notice").hidden = true;
+        setMenu(false);
+        render();
+        $("title").focus();
+        return;
+      }
+
+      if (button.hasAttribute("data-example")) {
+        $("challenge").value = button.textContent.trim();
+        $("challenge").focus();
+        return;
+      }
+
+      if (button.dataset.action === "detail") $("detail").showModal();
+      if (button.dataset.action === "billing") {
+        showNotice("در پیش‌نمایش هیچ خرید یا تمدیدی انجام نمی‌شه.");
+      }
+      if (button.dataset.action === "logout") {
+        setMenu(false);
+        showNotice("این نسخه به حساب واقعی متصل نیست.");
+        $("title").focus();
+      }
+    });
+
+    $("screen").addEventListener("submit", event => {
+      if (event.target.id !== "analysis-form") return;
+      event.preventDefault();
+      const hasText = Boolean($("challenge").value.trim());
+      $("form-result").textContent = hasText
+        ? "این فرم فقط برای پیش‌نمایشه. متن چالش ارسال یا ذخیره نشد."
+        : "اول چالشت رو بنویس.";
+      $("form-result").hidden = false;
+      if (!hasText) $("challenge").focus();
+    });
+
+    $("switch-user").addEventListener("click", () => {
+      hasHistory = !hasHistory;
+      $("switch-user").textContent = hasHistory
+        ? "نمایش هنرجوی تازه‌وارد"
+        : "نمایش هنرجوی دارای سابقه";
+      if (currentPage !== "analysis") render();
+    });
+
+    $("menu").addEventListener("click", () => {
+      const open = !$("sidebar").classList.contains("open");
+      setMenu(open);
+      if (open) document.querySelector("nav button").focus();
+    });
+
+    $("overlay").addEventListener("click", () => {
+      setMenu(false);
+      $("menu").focus();
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && $("sidebar").classList.contains("open")) {
+        setMenu(false);
+        $("menu").focus();
+      }
+    });
+
+    matchMedia("(max-width: 820px)").addEventListener("change", () => setMenu(false));
+    render();
+  </script>
+</body>
+</html>
