@@ -475,24 +475,20 @@ async function postAuth(path, payload) {
   return data;
 }
 
-function completeSignIn(data) {
-  if (typeof data.access_token !== 'string' || !data.access_token) {
-    throw new Error('اطلاعات ورود دریافت نشد. دوباره تلاش کن.');
-  }
-  try {
-    localStorage.setItem(TOKEN_KEY, data.access_token);
-  } catch {
-    throw new Error('مرورگر اجازهٔ ذخیرهٔ ورود را نمی‌دهد. تنظیمات مرورگر را بررسی کن و دوباره وارد شو.');
-  }
-  syncAccountNav();
-  window.dispatchEvent(new Event('guitarps:sign-in'));
-  toast('وارد حساب شدی.');
-  const result = $('#form-result');
-  if (window.location.pathname === '/analysis.html' && result && $('#challenge')?.value.trim()) {
-    result.style.display = 'block';
-    result.textContent = 'وارد شدی. برای شروع، دکمهٔ «تحلیل رایگان چالش» را بزن.';
-  }
-}
+   function completeSignIn(data) {
+     if (typeof data?.access_token !== 'string' || !data.access_token) {
+       throw new Error('اطلاعات ورود دریافت نشد. دوباره تلاش کن.');
+     }
+
+     try {
+       localStorage.setItem(TOKEN_KEY, data.access_token);
+     } catch {
+       throw new Error('مرورگر اجازهٔ ذخیرهٔ ورود را نمی‌دهد. تنظیمات مرورگر را بررسی کن و دوباره وارد شو.');
+     }
+
+     window.location.replace('/dashboard.html');
+   }
+
 
 function createAuthDialog() {
   const dialog = document.createElement('dialog');
